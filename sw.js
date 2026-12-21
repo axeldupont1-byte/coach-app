@@ -1,7 +1,7 @@
 // Cache de l'interface seulement. Les données Intervals.icu ne passent jamais par ce cache.
 // Réseau d'abord, sans cache HTTP, pour que chaque mise à jour arrive dès l'ouverture.
-const CACHE = 'coach-v7';
-const SHELL = ['./', './index.html', './app.css?v=7', './app.js?v=7', './biblio.js?v=7', './extras.js?v=7', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'coach-v8';
+const SHELL = ['./', './index.html', './app.css?v=8', './app.js?v=8', './biblio.js?v=8', './extras.js?v=8', './splash3d.js?v=8', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

@@ -1,5 +1,5 @@
 'use strict';
-/* Coach trail : app iPhone (PWA) qui lit Intervals.icu en direct.
+/* Coach : app iPhone (PWA) qui lit Intervals.icu en direct.
    Aucune clé ni donnée personnelle dans le code : la clé API est saisie dans l'app
    et reste dans le stockage local du téléphone. */
 
@@ -738,7 +738,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.2';
+const APP_VERSION = '5.3';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -771,43 +771,20 @@ function splash() {
   if (sessionStorage.getItem('splashed')) return;
   sessionStorage.setItem('splashed', '1');
   const r = race(); const n = r ? daysBetween(today(), r.date) : null;
-  const trail = 'M40 640 C 70 600, 100 560, 130 520 S 180 430, 210 390 S 260 310, 285 280 S 310 252, 322 246';
   const s = document.createElement('div'); s.className = 'splash';
-  s.innerHTML = `<svg class="sp-scene" viewBox="0 -100 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="spSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2a1a"/><stop offset=".3" stop-color="#1f5a35"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#9a3412"/></linearGradient>
-      <radialGradient id="spSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff7d6"/><stop offset=".5" stop-color="#fdba74" stop-opacity=".9"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></radialGradient>
-    </defs>
-    <rect y="-100" width="400" height="800" fill="url(#spSky)"/>
-    <g class="sp-stars" fill="#fff">${[[40,60],[90,120],[150,40],[230,90],[300,50],[350,130],[70,200],[260,170],[330,220],[190,150]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.1 : 1.6}" style="animation-delay:${i * .17}s"/>`).join('')}</g>
-    <circle class="sp-sun" cx="250" cy="300" r="120" fill="url(#spSun)"/>
-    <path class="sp-m3" d="M0 420 L60 360 L110 390 L180 300 L240 360 L300 290 L360 350 L400 320 V700 H0Z" fill="#2f6b45" opacity=".55"/>
-    <path class="sp-m2" d="M0 470 L70 400 L130 440 L210 330 L250 370 L330 260 L400 330 V700 H0Z" fill="#1d4d31"/>
-    <path d="M314 282 L330 260 L346 284 L338 280 L330 290 L322 280Z" fill="#f8fafc" opacity=".9"/>
-    <path class="sp-m1" d="M-60 700 C 40 640, 120 560, 170 470 S 260 310, 300 268 Q 322 240, 345 262 S 400 300, 460 330 V700 H-60Z" fill="#0f3d22"/>
-    <path class="sp-trail" d="${trail}" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 9"/>
-    <g class="sp-flag"><path d="M326 246 V208" stroke="#fff" stroke-width="2.5"/><path d="M327 209 L350 216 L327 224Z" fill="#fb923c"/></g>
-    <g class="sp-runner">
-      <g transform="translate(0,-34) scale(1.35)">
-        <circle cx="0" cy="-22" r="5.5" fill="#fff"/>
-        <path d="M0 -16 L-2 0" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-        <g stroke="#fff" stroke-width="3.6" stroke-linecap="round" fill="none">
-          <path d="M-1 -13 L-8 -6 L-3 0"><animateTransform attributeName="transform" type="rotate" values="35 -1 -13;-35 -1 -13;35 -1 -13" dur=".45s" repeatCount="indefinite"/></path>
-          <path d="M-1 -13 L6 -7 L11 -12"><animateTransform attributeName="transform" type="rotate" values="-35 -1 -13;35 -1 -13;-35 -1 -13" dur=".45s" repeatCount="indefinite"/></path>
-          <path d="M-2 0 L5 9 L1 18"><animateTransform attributeName="transform" type="rotate" values="-40 -2 0;35 -2 0;-40 -2 0" dur=".45s" repeatCount="indefinite"/></path>
-          <path d="M-2 0 L-8 9 L-14 14"><animateTransform attributeName="transform" type="rotate" values="35 -2 0;-40 -2 0;35 -2 0" dur=".45s" repeatCount="indefinite"/></path>
-        </g>
-      </g>
-      <animateMotion dur="2.8s" fill="freeze" path="${trail}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".3 0 .6 1"/>
-    </g>
-  </svg>
-  <div class="sp-in"><img src="icon-192.png" alt=""><div class="sp-t">Coach trail</div>${n != null && n >= 0 ? `<div class="sp-j">J-${n} · ${esc(r.name)}</div>` : ''}</div>
+  s.innerHTML = `<div class="sp-in"><img src="icon-192.png" alt=""><div class="sp-t">Coach</div>${n != null && n >= 0 ? `<div class="sp-j">J-${n} · ${esc(r.name)}</div>` : ''}</div>
   <div class="sp-skip">Touchez pour passer</div>`;
   document.body.appendChild(s);
-  let done = false;
-  const end = () => { if (done) return; done = true; s.classList.add('out'); setTimeout(() => s.remove(), 650); };
+  // Barre d'état de la couleur du ciel pendant l'animation, puis couleur de la page
+  const metas = [...document.querySelectorAll('meta[name="theme-color"]')], orig = metas.map(m => m.content);
+  metas.forEach(m => m.content = '#06140e');
+  let done = false, stop = null;
+  const end = () => { if (done) return; done = true; stop && stop(); s.classList.add('out'); metas.forEach((m, i) => m.content = orig[i]); setTimeout(() => s.remove(), 650); };
   s.addEventListener('click', end);
-  setTimeout(end, 3400);
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  try { if (!reduce && typeof splash3d === 'function') stop = splash3d(s, end); else setTimeout(end, 1200); }
+  catch (e) { setTimeout(end, 800); }
+  setTimeout(end, 6000); // garde-fou
 }
 
 // ---------- Réglages ----------
