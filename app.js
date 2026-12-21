@@ -89,7 +89,7 @@ async function load() {
     const [events, wellness, activities, athlete] = await Promise.all([
       api(`/athlete/0/events?oldest=${ymd(addDays(t, -70))}&newest=${ymd(addDays(t, 150))}`),
       api(`/athlete/0/wellness?oldest=${ymd(addDays(t, -70))}&newest=${ymd(t)}`),
-      api(`/athlete/0/activities?oldest=${ymd(addDays(t, -70))}&newest=${ymd(addDays(t, 1))}`),
+      api(`/athlete/0/activities?oldest=${ymd(addDays(t, -365))}&newest=${ymd(addDays(t, 1))}`),
       api('/athlete/0').catch(() => null),
     ]);
     D = {events: events || [], wellness: wellness || [], activities: activities || [], athlete: athlete ? {sportSettings: athlete.sportSettings || []} : null, at: Date.now()};
@@ -100,6 +100,7 @@ async function load() {
   }
   loading = false;
   render();
+  loadMeteo();
 }
 
 const workouts = () => (D?.events || []).filter(e => e.category === 'WORKOUT').sort((a, b) => dOf(a).localeCompare(dOf(b)));
@@ -231,7 +232,7 @@ function gymHTML(e, date) {
    ${n ? `<div class="k" style="margin-top:12px">Exercices <span class="sp"></span>${k}/${n}</div><div class="prog"><i style="width:${n ? k / n * 100 : 0}%"></i></div>
    ${g.ex.map((x, i) => `<div class="ex ${done[i] ? 'on' : ''}" data-gym="${esc(key)}" data-i="${i}"><span class="box">${done[i] ? '✓' : ''}</span><div><div class="nm">${esc(x.nom)}</div>${x.detail ? `<div class="dt">${esc(x.detail)}</div>` : ''}</div></div>`).join('')}` : ''}`;
 }
-function toggleGym(key, i) { const d = LS.get(key, []); d[i] = !d[i]; LS.set(key, d); render(); }
+function toggleGym(key, i) { const d = LS.get(key, []); d[i] = !d[i]; LS.set(key, d); haptic(); render(); }
 
 // ---------- Lieu ----------
 function lieu() { return LS.get('lieu', null); }
@@ -243,9 +244,9 @@ function spotFor(e) {
   const s = L.spots[t] || L.spots.ef;
   return `<div class="where">📍 <b>${esc(L.nom)}</b> · ${esc(s)}</div>`;
 }
-async function setLieu(id) {
-  const L = LIEUX[id]; LS.set('lieu', {id, date: today()});
-  closeSheet(); render();
+async function setLieu(id, geo) {
+  const L = LIEUX[id]; LS.set('lieu', {id, date: today(), geo: geo || null});
+  closeSheet(); render(); loadMeteo(true);
   try {
     const t = today();
     const cur = (await api(`/athlete/0/wellness/${t}`))?.comments || '';
@@ -260,7 +261,7 @@ function geoLieu() {
     const {latitude: a, longitude: b} = p.coords;
     let best = 'autre', bd = 1e9;
     for (const [id, L] of Object.entries(LIEUX)) if (L.lat) { const d = Math.hypot(L.lat - a, (L.lng - b) * Math.cos(a * Math.PI / 180)); if (d < bd) { bd = d; best = id; } }
-    setLieu(bd < 0.45 ? best : 'autre');
+    setLieu(bd < 0.45 ? best : 'autre', [+a.toFixed(2), +b.toFixed(2)]);
   }, () => toast('Localisation refusée. Choisis à la main.'), {timeout: 10000, maximumAge: 600000});
 }
 function lieuSheet() {
@@ -295,6 +296,7 @@ function sessionCard(e, {label = '', full = true, date = dOf(e)} = {}) {
     ${label ? `<div class="k">${label}<span class="sp"></span>${done ? '<span class="done-t">✓ faite</span>' : ''}</div>` : ''}
     <div class="sess-head"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="h2">${esc(e.name)}</div>${pills(e)}</div></div>
     ${body}
+    ${typeOf(e) !== 'salle' && date >= today() && daysBetween(today(), date) <= 6 ? meteoHTML(date, e) : ''}${fuelHTML(e, date)}
     ${src ? `<div class="src">${icon('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5')}<div><b>Source :</b> ${esc(src.source)}<br><span class="muted">${esc(src.objectif)}</span></div></div>` : ''}
   </div>`;
 }
@@ -309,11 +311,11 @@ function heroHTML() {
   const r = race(); if (!r) return '';
   const t = today(), n = daysBetween(t, r.date);
   const total = Math.max(1, daysBetween(PLAN_START, r.date)), pct = Math.min(100, Math.max(0, (1 - n / total) * 100));
-  return `<div class="hero"><svg class="mtn" viewBox="0 0 200 90"><path d="M0 90L45 30l25 28 35-50 40 55 25-20 30 47z" fill="#fff"/></svg>
+  return `<div class="hero" data-x="race" style="cursor:pointer"><svg class="mtn" viewBox="0 0 200 90"><path d="M0 90L45 30l25 28 35-50 40 55 25-20 30 47z" fill="#fff"/></svg>
     <div class="lab">Objectif · ${esc(phaseOf(t))}</div><div class="name">${esc(r.name)}</div><div class="info">${esc(r.info)} · ${esc(dayLabel(r.date))}</div>
     <div class="big">J-${n} <small>· ${Math.floor(n / 7)} semaines</small></div>
     <div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div>
-    <div class="phases"><span>Base</span><span><b>Spécifique</b></span><span>Affûtage</span><span>🏁</span></div></div>`;
+    <div class="phases"><span>Base</span><span><b>Spécifique</b></span><span>Affûtage</span><span>🏁 Détails ›</span></div></div>`;
 }
 function weekStrip() {
   const m = monday(new Date()); const t = today(); const sel = selDay || t;
@@ -329,7 +331,7 @@ function weekStrip() {
 }
 function vToday() {
   const t = today(); const sel = selDay || t;
-  let h = heroHTML();
+  let h = heroHTML() + alertsHTML() + recapHTML();
   const l = lieuFresh();
   h += `<div class="card" style="padding:12px">${weekStrip()}<div class="loc" style="margin-top:10px;align-items:center"><span class="pill" data-act="lieu" style="margin:0;cursor:pointer">📍 ${l ? esc((LIEUX[l.id] || LIEUX.autre).nom) : 'Où es-tu cette semaine ?'}</span><span class="sp" style="flex:1"></span>${weekTotalsInline(monday(new Date()))}</div></div>`;
 
@@ -343,6 +345,7 @@ function vToday() {
     const ac = actsOn(sel);
     h += `<div class="card"><div class="k">${esc(lab)}</div><div class="h2">${ac.length ? 'Séance hors plan ✓' : 'Repos 😌'}</div><div class="muted">${ac.length ? esc(ac.map(a => a.name).join(', ')) : 'Pas de séance prévue. Récupération, sommeil, mobilité.'}</div></div>`;
   }
+  h += stretchHTML();
   if (sel === t) {
     const nxt = workouts().find(w => dOf(w) > t);
     if (nxt) h += sessionCard(nxt, {label: 'Prochaine · ' + dayLabel(dOf(nxt)), full: false});
@@ -411,9 +414,10 @@ function vSemaine() {
     }).join('');
     ac.filter(a => !evs.length || !evs.some(ev => isGym(ev) === (a.type === 'WeightTraining'))).forEach(a => body += `<div class="it" data-act="${esc(a.id)}"><span class="bar2" style="background:var(--t-rest)"></span><div><div class="t">${esc(a.name || 'Activité')} <span class="done-t">✓</span></div><div class="m">hors plan · ${esc(dur(a.moving_time))}${a.distance ? ' · ' + esc(km(a.distance)) : ''}</div></div></div>`);
     if (!body) body = '<div class="muted small" style="padding-top:4px">Repos</div>';
-    h += `<div class="day ${d === t ? 'today' : ''}"><div class="dn"><span>${JOURS[dd.getDay()]}</span><b>${dd.getDate()}</b></div><div class="w">${body}</div></div>`;
+    h += `<div class="day ${d === t ? 'today' : ''}"><div class="dn"><span>${JOURS[dd.getDay()]}</span><b>${dd.getDate()}</b>${d >= t ? meteoMini(d) : ''}</div><div class="w">${body}</div></div>`;
   }
-  return h + '</div>';
+  h += '</div>' + (s <= t ? `<button class="btn ghost sm" data-x="recap" data-s="${s}">📊 Voir le bilan de cette semaine</button>` : '');
+  return h;
 }
 
 // ---------- Retour ----------
@@ -771,7 +775,8 @@ function toast(t) {
 }
 
 // ---------- Rendu ----------
-const TITLES = {today: "Aujourd'hui", semaine: 'Semaine', retour: 'Retour', forme: 'Forme', seances: 'Séances'};
+const TITLES = {today: "Aujourd'hui", semaine: 'Semaine', retour: 'Retour', forme: 'Forme', progres: 'Progrès', seances: 'Séances'};
+let lastView = null;
 function go(v) { view = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); window.scrollTo(0, 0); }
 function setSync() {
   $('#refresh').classList.toggle('spin', loading);
@@ -786,16 +791,19 @@ function render() {
     $('#main').innerHTML = heroHTML() + `<div class="card"><div class="h2">Bienvenue 👋</div><p>Connecte l'app à Intervals.icu avec ta clé API (une seule fois) pour voir ton plan, ta forme et tes sorties.</p><button class="btn" data-act="settings">Connecter Intervals.icu</button></div>`;
     return;
   }
-  const fn = {today: vToday, semaine: vSemaine, retour: vRetour, forme: vForme, seances: vSeances}[view];
+  const fn = {today: vToday, semaine: vSemaine, retour: vRetour, forme: vForme, progres: vProgres, seances: vSeances}[view];
   const err = D?.error ? `<div class="msg err" style="margin:0 0 12px">${esc(D.error)}</div>` : '';
-  $('#main').innerHTML = err + (D || view === 'seances' ? fn() : '<div class="card muted">Chargement…</div>');
+  const m = $('#main');
+  m.innerHTML = err + (D || view === 'seances' ? fn() : '<div class="card muted">Chargement…</div>');
+  if (lastView !== view) { m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); lastView = view; }
 }
 
 // Délégation des événements (pas de gestionnaires inline)
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-v],[data-go],[data-day],[data-wk],[data-week],[data-r],[data-act],[data-lieu],[data-lib],[data-gym],[data-ev],#sendR');
+  const el = e.target.closest('[data-x],[data-v],[data-go],[data-day],[data-wk],[data-week],[data-r],[data-act],[data-lieu],[data-lib],[data-gym],[data-ev],#sendR');
   if (!el) return;
-  if (el.closest('nav') && el.dataset.v) return go(el.dataset.v);
+  if (el.dataset.x) return extraAction(el);
+  if (el.closest('nav') && el.dataset.v) { haptic(); return go(el.dataset.v); }
   if (el.id === 'sendR') return sendRetour();
   if (el.dataset.go) return go(el.dataset.go);
   if (el.dataset.day) { selDay = el.dataset.day === today() ? null : el.dataset.day; return render(); }
