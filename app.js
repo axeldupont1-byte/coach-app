@@ -738,7 +738,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.0';
+const APP_VERSION = '5.1';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -805,13 +805,21 @@ async function saveKey() {
 
 // ---------- Feuille du bas / toast ----------
 function openSheet(html) {
-  closeSheet();
+  $('#sheet')?.remove();
   const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.id = 'sheet';
-  bg.innerHTML = `<div class="sheet"><div class="grab"></div>${html}</div>`;
+  bg.innerHTML = `<div class="sheet"><div class="sheet-bar"><button class="back" data-act="back" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Retour</button><span class="grab"></span><button class="x" data-act="back" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${html}</div>`;
   bg.addEventListener('click', e => { if (e.target === bg) closeSheet(); });
   document.body.appendChild(bg);
+  document.body.classList.add('noscroll');
+  if (!history.state?.sheet) history.pushState({sheet: 1}, '');
 }
-function closeSheet() { $('#sheet')?.remove(); }
+function closeSheet() {
+  const s = $('#sheet'); if (!s) return;
+  s.remove(); document.body.classList.remove('noscroll');
+  if (history.state?.sheet) history.back();
+}
+window.addEventListener('popstate', () => { $('#sheet')?.remove(); document.body.classList.remove('noscroll'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 function toast(t) {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:60;background:var(--ink);color:var(--card);padding:12px 14px;border-radius:14px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.2)';
@@ -862,6 +870,7 @@ document.addEventListener('click', e => {
   if (el.dataset.gym) return toggleGym(el.dataset.gym, +el.dataset.i);
   if (el.dataset.ev) { const ev = (D?.events || []).find(x => String(x.id) === el.dataset.ev); if (ev) openSheet(sessionCard(ev, {label: dayLabel(dOf(ev))})); return; }
   const a = el.dataset.act;
+  if (a === 'back') { haptic(); return closeSheet(); }
   if (a === 'lieu') return lieuSheet();
   if (a === 'geo') return geoLieu();
   if (a === 'settings') return settingsSheet();

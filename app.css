@@ -312,3 +312,11 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 110px)}
   .btn{color:#fff}.btn.ghost{color:var(--ink)}
   header h1{background:linear-gradient(90deg,#fff,#86efac);-webkit-background-clip:text;background-clip:text}
 }
+/* V5.1 : barre retour des pages détail */
+.sheet{padding-top:0}
+.sheet-bar{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;margin:0 -14px 8px;padding:10px 10px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.sheet-bar .grab{margin:0}
+.sheet-bar button{border:0;background:var(--card);border:1px solid var(--line);border-radius:14px;height:38px;display:flex;align-items:center;gap:2px;padding:0 12px 0 6px;font-weight:700;font-size:15px;color:var(--brand)}
+.sheet-bar button.x{padding:0;width:38px;justify-content:center;color:var(--muted)}
+.sheet-bar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+body.noscroll{overflow:hidden}
