@@ -738,7 +738,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.3';
+const APP_VERSION = '5.4';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -784,7 +784,7 @@ function splash() {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   try { if (!reduce && typeof splash3d === 'function') stop = splash3d(s, end); else setTimeout(end, 1200); }
   catch (e) { setTimeout(end, 800); }
-  setTimeout(end, 6000); // garde-fou
+  setTimeout(end, 7000); // garde-fou
 }
 
 // ---------- Réglages ----------
