@@ -1,6 +1,6 @@
-// Animation d'ouverture : la caméra suit un coureur stylisé qui enchaîne les lacets
-// d'une grande montagne jusqu'au sommet. Plans de montagnes en profondeur, lumière, brume,
-// particules. Canvas 2D, sans dépendance. Personnage original dessiné en traits effilés.
+// Animation d'ouverture : un coureur stylisé court de gauche à droite et franchit
+// plusieurs montagnes ; la caméra le suit de côté. Plans en profondeur (parallaxe),
+// lumière du lever de soleil, brume, particules. Canvas 2D, sans dépendance.
 function splash3d(host, onEnd) {
   const DUR = 5400;
   const cv = document.createElement('canvas'); cv.className = 'sp-cv'; host.prepend(cv);
@@ -15,89 +15,81 @@ function splash3d(host, onEnd) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const smooth = t => t * t * (3 - 2 * t);
 
-  // ---------- Monde : grande montagne au premier plan, plus haute que l'écran ----------
-  const WH = H * 2.1;                 // hauteur du monde
-  const SX = W * .56, SY = H * .44;   // sommet (coordonnées monde)
-  const ridgeY = x => {               // crête de la montagne principale
-    const d = Math.abs(x - SX) / W, n = Math.sin(x * .045) * 5 + Math.sin(x * .011 + 2) * 14;
-    return SY + Math.pow(d, 1.4) * H * 2.6 + n * clamp(d * 4, 0, 1);
+  // ---------- Terrain du premier plan : plusieurs montagnes à franchir ----------
+  const WW = W * 4.4;                       // largeur du monde
+  const BASE = H * .86;
+  const PEAKS = [[.95, .20, .30], [1.85, .29, .34], [2.75, .24, .30], [3.75, .40, .40]]; // x (en W), hauteur (en H), largeur (en W)
+  const groundY = x => {
+    let y = BASE;
+    PEAKS.forEach(([px, ph, pw]) => { const d = (x - px * W) / (pw * W); y -= ph * H * Math.exp(-d * d * 2.2); });
+    return y + Math.sin(x * .035) * 3 + Math.sin(x * .011 + 1) * 6;
   };
-  // Lacets : plusieurs montées successives qui zigzaguent sur la face
-  const LEGS = 7, base = WH - H * .08, raw = [];
-  for (let i = 0; i <= LEGS; i++) {
-    const y = base - (base - SY - 26) * (i / LEGS);
-    let half = W * .5; for (let k = 0; k < 40; k++) { if (ridgeY(SX - half) > y) half *= .97; else break; }
-    const side = i % 2 ? 1 : -1, inset = .8;
-    raw.push([i === LEGS ? SX : SX + side * Math.min(half, W * .4) * inset, y]);
-  }
-  raw.push([SX, SY + 4]);
-  // Virages arrondis (courbes de Bézier entre les milieux des segments)
-  const path = [raw[0]];
-  for (let i = 1; i < raw.length - 1; i++) {
-    const a = raw[i - 1], b = raw[i], c = raw[i + 1];
-    const R = .2, m1 = [b[0] + (a[0] - b[0]) * R, b[1] + (a[1] - b[1]) * R], m2 = [b[0] + (c[0] - b[0]) * R, b[1] + (c[1] - b[1]) * R];
-    path.push(m1);
-    for (let t = 0; t <= 1.0001; t += .08) { const u = 1 - t; path.push([u * u * m1[0] + 2 * u * t * b[0] + t * t * m2[0], u * u * m1[1] + 2 * u * t * b[1] + t * t * m2[1]]); }
-  }
-  path.push(raw[raw.length - 1]);
-  const segL = [0]; let L = 0; for (let i = 1; i < path.length; i++) { L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); segL.push(L); }
+  const SUMX = PEAKS[3][0] * W, SUMY = groundY(SUMX);
+  const START = W * .15, END = SUMX;
+  // longueur de chemin pour une vitesse régulière
+  const samp = []; let L = 0;
+  for (let x = START; x <= END; x += 4) { const y = groundY(x); if (samp.length) L += Math.hypot(4, y - samp[samp.length - 1][1]); samp.push([x, y, L]); }
   const along = s => {
-    const v = clamp(s, 0, 1) * L; let i = 1; while (i < segL.length - 1 && segL[i] < v) i++;
-    const a = path[i - 1], b = path[i], f = (v - segL[i - 1]) / ((segL[i] - segL[i - 1]) || 1);
-    return {x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dir: Math.sign(b[0] - a[0]) || 1, slope: Math.atan2(a[1] - b[1], Math.abs(b[0] - a[0]) || 1)};
+    const v = clamp(s, 0, 1) * L; let lo = 0, hi = samp.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (samp[m][2] < v) lo = m; else hi = m; }
+    const a = samp[lo], b = samp[hi], f = (v - a[2]) / ((b[2] - a[2]) || 1);
+    return {x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, slope: Math.atan2(a[1] - b[1], b[0] - a[0])};
   };
 
-  // Pré-rendu de la montagne principale (avec sentier, sapins, rochers, lumière)
-  const near = document.createElement('canvas'); near.width = W * dpr; near.height = WH * dpr;
+  const near = document.createElement('canvas'); near.width = WW * dpr; near.height = H * dpr;
   (() => {
     const c = near.getContext('2d'); c.scale(dpr, dpr);
-    c.beginPath(); c.moveTo(-20, WH + 20); for (let x = -20; x <= W + 20; x += 3) c.lineTo(x, ridgeY(x)); c.lineTo(W + 20, WH + 20); c.closePath();
-    const g = c.createLinearGradient(0, SY, 0, WH); g.addColorStop(0, '#1c5634'); g.addColorStop(.5, '#123f25'); g.addColorStop(1, '#061a0e');
+    c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= WW; x += 3) c.lineTo(x, groundY(x)); c.lineTo(WW, H); c.closePath();
+    const g = c.createLinearGradient(0, SUMY, 0, H); g.addColorStop(0, '#1d5a36'); g.addColorStop(.45, '#123f25'); g.addColorStop(1, '#05160c');
     c.fillStyle = g; c.fill(); c.save(); c.clip();
-    const lg = c.createLinearGradient(SX - W * .15, 0, W, 0); lg.addColorStop(0, 'rgba(255,170,90,0)'); lg.addColorStop(.35, 'rgba(255,170,90,.22)'); lg.addColorStop(1, 'rgba(255,170,90,.05)');
-    c.fillStyle = lg; c.fillRect(0, 0, W, WH);
-    const dg = c.createLinearGradient(0, 0, SX + W * .1, 0); dg.addColorStop(0, 'rgba(0,8,4,.38)'); dg.addColorStop(1, 'rgba(0,8,4,0)');
-    c.fillStyle = dg; c.fillRect(0, 0, W, WH);
-    const sn = c.createLinearGradient(0, SY, 0, SY + H * .09); sn.addColorStop(0, 'rgba(248,250,252,.9)'); sn.addColorStop(1, 'rgba(248,250,252,0)');
-    c.fillStyle = sn; c.fillRect(0, SY - 5, W, H * .09);
-    for (let i = 0; i < 160; i++) { const x = rnd() * W, y = ridgeY(x) + 20 + rnd() * WH; c.fillStyle = `rgba(0,0,0,${.10 + rnd() * .14})`; c.beginPath(); c.ellipse(x, y, 2 + rnd() * 7, 1 + rnd() * 3, 0, 0, 7); c.fill(); }
-    for (let i = 0; i < 90; i++) {
-      const y = SY + H * .35 + Math.pow(rnd(), .6) * (WH - SY - H * .35), x = rnd() * W;
-      if (y < ridgeY(x) + 25) continue;
-      if (path.some(p => Math.abs(p[0] - x) < 16 && Math.abs(p[1] - y) < 22)) continue;
-      const h = 14 + rnd() * 16 + (y / WH) * 14;
-      c.fillStyle = `rgba(4,${30 + rnd() * 20 | 0},16,.95)`;
+    // versants : face au soleil (descente vers la droite) éclairée, l'autre à l'ombre
+    for (let x = 0; x <= WW; x += 2) {
+      const dy = groundY(x + 2) - groundY(x - 2);
+      const lit = clamp(dy / 3, -1, 1);
+      const gy = groundY(x);
+      const gr = c.createLinearGradient(0, gy, 0, gy + H * .3);
+      gr.addColorStop(0, lit > 0 ? `rgba(255,170,90,${lit * .30})` : `rgba(0,10,5,${-lit * .32})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr; c.fillRect(x - 1, gy, 2.2, H * .3);
+    }
+    // neige sur le dernier sommet
+    const sn = c.createLinearGradient(0, SUMY, 0, SUMY + H * .07); sn.addColorStop(0, 'rgba(248,250,252,.9)'); sn.addColorStop(1, 'rgba(248,250,252,0)');
+    c.fillStyle = sn; c.fillRect(SUMX - W * .25, SUMY - 4, W * .5, H * .07);
+    // rochers
+    for (let i = 0; i < 220; i++) { const x = rnd() * WW, y = groundY(x) + 14 + rnd() * H * .35; c.fillStyle = `rgba(0,0,0,${.1 + rnd() * .14})`; c.beginPath(); c.ellipse(x, y, 2 + rnd() * 7, 1 + rnd() * 3, 0, 0, 7); c.fill(); }
+    // sapins sur les pentes (pas sur le sentier)
+    for (let i = 0; i < 160; i++) {
+      const x = rnd() * WW, gy = groundY(x), y = gy + 18 + Math.pow(rnd(), 1.3) * H * .3;
+      if (gy < SUMY + H * .06) continue;
+      const h = 16 + rnd() * 18 + (y - gy) * .12;
+      c.fillStyle = `rgba(4,${28 + rnd() * 22 | 0},15,.95)`;
       for (let k = 0; k < 3; k++) { const yy = y - k * h * .28; c.beginPath(); c.moveTo(x, yy - h * .55); c.lineTo(x - h * (.32 - k * .07), yy); c.lineTo(x + h * (.32 - k * .07), yy); c.fill(); }
       c.fillStyle = 'rgba(255,170,90,.2)'; const ty = y - 2 * h * .28; c.beginPath(); c.moveTo(x, ty - h * .55); c.lineTo(x + h * .18, ty); c.lineTo(x, ty); c.fill();
     }
     c.restore();
-    c.strokeStyle = 'rgba(255,195,130,.6)'; c.lineWidth = 2; c.beginPath();
-    for (let x = SX - 20; x <= W + 20; x += 3) x === SX - 20 ? c.moveTo(x, ridgeY(x)) : c.lineTo(x, ridgeY(x)); c.stroke();
+    // liseré lumineux sur toute la crête + sentier
     c.lineCap = 'round'; c.lineJoin = 'round';
-    const line = () => { c.beginPath(); path.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
-    c.save(); c.translate(0, 1.5); c.strokeStyle = 'rgba(40,20,8,.55)'; c.lineWidth = 9; line(); c.restore();
-    c.strokeStyle = '#c98a52'; c.lineWidth = 6; line();
-    c.setLineDash([2, 7]); c.strokeStyle = 'rgba(255,230,190,.7)'; c.lineWidth = 2; line(); c.setLineDash([]);
+    for (let x = 3; x <= WW; x += 3) { const dy = groundY(x) - groundY(x - 3); c.strokeStyle = `rgba(255,195,130,${.25 + clamp(dy / 2, 0, 1) * .5})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 3, groundY(x - 3)); c.lineTo(x, groundY(x)); c.stroke(); }
+    c.setLineDash([3, 8]); c.strokeStyle = 'rgba(255,225,180,.75)'; c.lineWidth = 2;
+    c.beginPath(); for (let x = START; x <= END; x += 3) x === START ? c.moveTo(x, groundY(x) + 6) : c.lineTo(x, groundY(x) + 6); c.stroke(); c.setLineDash([]);
   })();
 
-  // ---------- Montagnes lointaines (plans en profondeur) ----------
+  // ---------- Plans lointains (plus ils sont loin, moins ils défilent) ----------
   const FAR = [104, 148, 128], NEARC = [30, 72, 48], HAZE = [246, 190, 130];
-  const LWd = W * 1.3;
+  const PAR = [.12, .25, .45];
   function layer(k, n) {
-    const d = k / (n - 1);
+    const d = k / (n - 1), LWd = W + (WW - W) * PAR[k] + 20;
     const oc = document.createElement('canvas'); oc.width = LWd * dpr; oc.height = H * dpr;
     const c = oc.getContext('2d'); c.scale(dpr, dpr);
-    const ph = [rnd() * 6, rnd() * 6, rnd() * 6], pts = [];
-    const b0 = H * (.42 + d * .14), amp = H * (.12 + d * .06);
-    for (let x = 0; x <= LWd; x += 3) { const u = x / LWd * Math.PI * 2;
-      pts.push([x, b0 - amp * (.6 * (1 - Math.abs(Math.sin(u * (1.2 + k * .25) + ph[0]))) + .3 * (1 - Math.abs(Math.sin(u * (2.9 + k * .3) + ph[1]))) + .1 * Math.sin(u * 7 + ph[2]))]); }
+    const ph = [rnd() * 6, rnd() * 6, rnd() * 6], pts = [], per = W * (1.3 + .3 * k);
+    const b0 = H * (.50 + d * .12), amp = H * (.16 + d * .06);
+    for (let x = 0; x <= LWd; x += 3) { const u = x / per * Math.PI * 2;
+      pts.push([x, b0 - amp * (.6 * (1 - Math.abs(Math.sin(u * .9 + ph[0]))) + .3 * (1 - Math.abs(Math.sin(u * 2.3 + ph[1]))) + .1 * Math.sin(u * 6 + ph[2]))]); }
     const col = mix(mix(FAR, NEARC, d), HAZE, (1 - d) * .38);
     c.beginPath(); c.moveTo(0, H); pts.forEach(p => c.lineTo(p[0], p[1])); c.lineTo(LWd, H); c.closePath();
     const g = c.createLinearGradient(0, b0 - amp, 0, H); g.addColorStop(0, rgb(col)); g.addColorStop(1, rgb(mix(col, [10, 32, 20], .55)));
     c.fillStyle = g; c.fill(); c.save(); c.clip();
-    const top = Math.min(...pts.map(p => p[1]));
-    if (d < .6) { const sg = c.createLinearGradient(0, top, 0, top + H * .05); sg.addColorStop(0, 'rgba(248,250,252,.85)'); sg.addColorStop(1, 'rgba(248,250,252,0)'); c.fillStyle = sg; c.fillRect(0, top, LWd, H * .05); }
-    const f = c.createLinearGradient(0, b0, 0, H); f.addColorStop(0, 'rgba(255,214,170,0)'); f.addColorStop(1, `rgba(255,214,170,${.28 * (1 - d)})`);
+    if (d < .6) { const top = b0 - amp * .92, sg = c.createLinearGradient(0, top - amp * .1, 0, top + H * .05); sg.addColorStop(0, 'rgba(248,250,252,.85)'); sg.addColorStop(1, 'rgba(248,250,252,0)'); c.fillStyle = sg; c.fillRect(0, top - amp * .1, LWd, H * .07); }
+    const f = c.createLinearGradient(0, b0, 0, H); f.addColorStop(0, 'rgba(255,214,170,0)'); f.addColorStop(1, `rgba(255,214,170,${.3 * (1 - d)})`);
     c.fillStyle = f; c.fillRect(0, 0, LWd, H); c.restore();
     c.lineWidth = 1.5; c.lineCap = 'round';
     for (let i = 1; i < pts.length; i++) { const dy = pts[i][1] - pts[i - 1][1]; if (dy <= 0) continue;
@@ -109,8 +101,6 @@ function splash3d(host, onEnd) {
   const parts = Array.from({length: 60}, () => ({x: rnd() * W, y: rnd() * H, z: .3 + rnd() * .7, r: .6 + rnd() * 1.6, ph: rnd() * 6}));
   const stars = Array.from({length: 45}, () => ({x: rnd() * W, y: rnd() * H * .5, r: .4 + rnd() * 1.1, ph: rnd() * 6}));
 
-  // ---------- Coureur stylisé : traits effilés type pinceau ----------
-  // Courbe qui passe par a, m, b et s'affine de w0 à w1.
   function taper(a, m, b, w0, w1, col) {
     const cx = 2 * m[0] - (a[0] + b[0]) / 2, cy = 2 * m[1] - (a[1] + b[1]) / 2;
     const Lp = [], Rp = [], N = 14;
@@ -151,53 +141,49 @@ function splash3d(host, onEnd) {
   }
 
   // ---------- Boucle ----------
-  const sunX = SX + W * .06;
   const t0 = performance.now(); let raf, ended = false;
   function frame(now) {
     const T = (now - t0) / DUR, t = clamp(T, 0, 1);
     const k = clamp(t / .86, 0, 1);
-    const prog = k < .06 ? k * k / .12 : k > .94 ? 1 - (1 - k) * (1 - k) / .12 : (k - .03) / .94 * 1; // vitesse régulière
-    const r = along(clamp(prog, 0, 1));
-    const camY = clamp(r.y - H * .62, 0, WH - H);
-    const camEnd = 1 - camY / (WH - H);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const prog = k < .06 ? k * k / .12 : k > .94 ? 1 - (1 - k) * (1 - k) / .12 : (k - .03) / .94;
+    const r = along(prog);
+    const camX = clamp(r.x - W * .40, 0, WW - W);
+    const camY = (r.y - H * .64) * .25;     // léger mouvement vertical
     const e = smooth(t);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, rgb(mix([6, 20, 14], [24, 60, 46], e)));
     sky.addColorStop(.45, rgb(mix([18, 54, 36], [214, 120, 60], e)));
     sky.addColorStop(.75, rgb(mix([50, 74, 48], [252, 196, 120], e)));
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     stars.forEach(s => { ctx.fillStyle = `rgba(255,255,255,${(1 - e) * (.4 + .6 * Math.abs(Math.sin(now / 600 + s.ph)))})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
-    const sunY = H * (.62 - .38 * e);
+    // soleil (très loin : défile à peine)
+    const sunX = W * (.85 - .25 * (camX / (WW - W))), sunY = H * (.66 - .36 * e);
     const halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * .55);
     halo.addColorStop(0, 'rgba(255,244,214,.95)'); halo.addColorStop(.08, 'rgba(255,214,150,.7)'); halo.addColorStop(.35, 'rgba(251,146,60,.2)'); halo.addColorStop(1, 'rgba(251,146,60,0)');
     ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(sunX, sunY); ctx.rotate(now / 9000);
     for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI * 2 / 14); ctx.fillStyle = `rgba(255,200,140,${.035 * e})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(H, -H * .05); ctx.lineTo(H, H * .05); ctx.fill(); }
     ctx.restore();
-    // plans lointains : bougent moins que le premier plan (parallaxe)
     layers.forEach((lc, i) => {
-      const d = i / NL, par = .10 + d * .20;
-      const py = -(WH - H) * (1 - camEnd) * par + H * .06;
-      const px = -(LWd - W) * (.2 + .5 * e * (.4 + d));
-      ctx.drawImage(lc, px, py, LWd, H);
-      const fy = H * (.48 + d * .12) + py;
+      const px = -camX * PAR[i], py = -camY * PAR[i] + H * .04;
+      ctx.drawImage(lc, px, py, lc.width / dpr, H);
+      const fy = H * (.56 + i * .07) + py;
       const fg = ctx.createLinearGradient(0, fy - 30, 0, fy + 60); fg.addColorStop(0, 'rgba(255,220,180,0)'); fg.addColorStop(.5, `rgba(255,220,180,${.09 + .06 * e})`); fg.addColorStop(1, 'rgba(255,220,180,0)');
       ctx.fillStyle = fg; ctx.fillRect(-W * .1 + Math.sin(now / 2000 + i) * 20, fy - 30, W * 1.2, 90);
     });
-    // premier plan (monde) suivi par la caméra
-    ctx.translate(0, -camY);
-    ctx.drawImage(near, 0, 0, W, WH);
-    const sc = (W / 400) * (1.45 - .45 * camEnd);
-    runner(r.x, r.y, r.dir, now / 62, sc, r.slope);
-    if (t > .86) { const f = clamp((t - .86) / .07, 0, 1), fx = SX + 14, fy = SY + 6;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 38 * f); ctx.stroke();
-      ctx.fillStyle = '#fb923c'; const wv = Math.sin(now / 120) * 2; ctx.beginPath(); ctx.moveTo(fx + 1, fy - 38 * f); ctx.lineTo(fx + 24 * f, fy - 31 * f + wv); ctx.lineTo(fx + 1, fy - 24 * f); ctx.fill(); }
+    ctx.translate(-camX, -camY);
+    // ne dessiner que la partie visible du premier plan
+    ctx.drawImage(near, camX * dpr, 0, W * dpr, H * dpr, camX, 0, W, H);
+    runner(r.x, r.y, 1, now / 60, (W / 400) * 1.25, r.slope);
+    if (t > .86) { const f = clamp((t - .86) / .07, 0, 1), fx = SUMX + 16, fy = SUMY + 2;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 40 * f); ctx.stroke();
+      ctx.fillStyle = '#fb923c'; const wv = Math.sin(now / 120) * 2; ctx.beginPath(); ctx.moveTo(fx + 1, fy - 40 * f); ctx.lineTo(fx + 25 * f, fy - 33 * f + wv); ctx.lineTo(fx + 1, fy - 26 * f); ctx.fill(); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'lighter';
-    parts.forEach(p => { const x = ((p.x - e * 100 * p.z) % W + W) % W, y = ((p.y + camY * p.z * .3 - now / 40 * p.z) % H + H) % H;
+    parts.forEach(p => { const x = ((p.x - camX * p.z * 1.2) % W + W) % W, y = ((p.y - now / 50 * p.z) % H + H) % H;
       ctx.fillStyle = `rgba(255,210,150,${.2 + .35 * Math.abs(Math.sin(now / 500 + p.ph))})`; ctx.beginPath(); ctx.arc(x, y, p.r * (1 + p.z), 0, 7); ctx.fill(); });
     ctx.globalCompositeOperation = 'source-over';
-    const vg = ctx.createRadialGradient(W / 2, H * .45, H * .25, W / 2, H * .5, H * .85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.42)');
+    const vg = ctx.createRadialGradient(W / 2, H * .5, H * .25, W / 2, H * .5, H * .85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.42)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     if (T >= 1) return finish();
     raf = requestAnimationFrame(frame);

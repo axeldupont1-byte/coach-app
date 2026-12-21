@@ -738,7 +738,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.4';
+const APP_VERSION = '5.5';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -776,10 +776,8 @@ function splash() {
   <div class="sp-skip">Touchez pour passer</div>`;
   document.body.appendChild(s);
   // Barre d'état de la couleur du ciel pendant l'animation, puis couleur de la page
-  const metas = [...document.querySelectorAll('meta[name="theme-color"]')], orig = metas.map(m => m.content);
-  metas.forEach(m => m.content = '#06140e');
   let done = false, stop = null;
-  const end = () => { if (done) return; done = true; stop && stop(); s.classList.add('out'); metas.forEach((m, i) => m.content = orig[i]); setTimeout(() => s.remove(), 650); };
+  const end = () => { if (done) return; done = true; stop && stop(); s.classList.add('out'); setTimeout(() => s.remove(), 650); };
   s.addEventListener('click', end);
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   try { if (!reduce && typeof splash3d === 'function') stop = splash3d(s, end); else setTimeout(end, 1200); }
