@@ -292,7 +292,7 @@ function sessionCard(e, {label = '', full = true, date = dOf(e)} = {}) {
     const {text, blocks} = splitDesc(e.description);
     body = `${text ? `<div class="desc">${esc(text)}</div>` : ''}${blocks.length ? profileSVG(blocks) : ''}${blocks.length ? (full ? stepsHTML(blocks) : `<details><summary class="muted small" style="margin-top:6px;cursor:pointer">Voir les étapes ›</summary>${stepsHTML(blocks)}</details>`) : ''}${spotFor(e)}`;
   }
-  return `<div class="card">
+  return `<div class="card sess" style="--tc:${t.color}">
     ${label ? `<div class="k">${label}<span class="sp"></span>${done ? '<span class="done-t">✓ faite</span>' : ''}</div>` : ''}
     <div class="sess-head"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="h2">${esc(e.name)}</div>${pills(e)}</div></div>
     ${body}
@@ -737,15 +737,59 @@ function vSeances() {
       <div class="kv"><b>Contenu</b>${esc(b.contenu)}</div><div class="kv"><b>Objectif</b>${esc(b.objectif)}</div><div class="kv"><b>Phase</b>${esc(b.phase)}</div><div class="kv"><b>Source</b>${esc(b.source)}</div></details>`).join('')}</div>`;
 }
 
+// ---------- Version / mises à jour ----------
+const APP_VERSION = '5.0';
+let NEW_VERSION = null;
+const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
+async function checkVersion(inSheet) {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'});
+    const j = await r.json();
+    const msg = document.getElementById('vmsg');
+    if (vnum(j.version) > vnum(APP_VERSION)) {
+      NEW_VERSION = j.version;
+      if (msg) msg.textContent = `Nouvelle version ${j.version} disponible`;
+      if (!inSheet) updateBanner();
+    } else if (msg) msg.textContent = "Tu as la dernière version ✓";
+  } catch (e) { const msg = document.getElementById('vmsg'); if (msg) msg.textContent = 'Hors ligne : impossible de vérifier'; }
+}
+function updateBanner() {
+  if (document.getElementById('upd')) return;
+  const b = document.createElement('div'); b.id = 'upd'; b.className = 'upd';
+  b.innerHTML = `<div><b>Nouvelle version ${esc(NEW_VERSION)}</b><span>Touchez pour mettre à jour</span></div><button class="btn sm" data-act="update">Mettre à jour</button>`;
+  document.body.appendChild(b);
+}
+async function forceUpdate() {
+  toast('Mise à jour en cours…');
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) {}
+  location.replace(location.pathname + '?t=' + Date.now());
+}
+function splash() {
+  if (sessionStorage.getItem('splashed')) return;
+  sessionStorage.setItem('splashed', '1');
+  const r = race(); const n = r ? daysBetween(today(), r.date) : null;
+  const s = document.createElement('div'); s.className = 'splash';
+  s.innerHTML = `<div class="sp-in"><img src="icon-192.png" alt=""><div class="sp-t">Coach trail</div>${n != null && n >= 0 ? `<div class="sp-j">J-${n} · ${esc(r.name)}</div>` : ''}</div>`;
+  document.body.appendChild(s);
+  setTimeout(() => s.classList.add('out'), 900);
+  setTimeout(() => s.remove(), 1500);
+}
+
 // ---------- Réglages ----------
 function settingsSheet() {
   const k = getKey();
+  setTimeout(() => checkVersion(true), 50);
   openSheet(`<div class="h2">Réglages</div>
     <div class="card"><div class="k">Connexion Intervals.icu</div>
     <div class="muted small">Ta clé API : intervals.icu → Settings → Developer Settings → API Key. Elle reste uniquement sur ce téléphone.</div>
     <label>Clé API</label><input type="password" id="key" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k)}" placeholder="Colle ta clé ici">
     <button class="btn" data-act="savekey">Enregistrer et tester</button><div id="kmsg"></div>
     ${k ? '<button class="btn ghost sm" data-act="forget">Effacer la clé de ce téléphone</button>' : ''}</div>
+    <div class="card"><div class="k">Application</div>
+    <div class="vrow"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div></div>
     <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour discuter avec le coach, passe par Claude.</div>`);
 }
 async function saveKey() {
@@ -822,14 +866,19 @@ document.addEventListener('click', e => {
   if (a === 'geo') return geoLieu();
   if (a === 'settings') return settingsSheet();
   if (a === 'savekey') return saveKey();
+  if (a === 'update') return forceUpdate();
   if (a === 'forget') { localStorage.removeItem('icu_key'); localStorage.removeItem('cache'); D = null; closeSheet(); return render(); }
   if (a) return openActivity(a);
 });
 $('#refresh').addEventListener('click', load);
 $('#gear').addEventListener('click', settingsSheet);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (!D?.at || Date.now() - D.at > 5 * 60 * 1000)) load();
+  if (document.visibilityState !== 'visible') return;
+  checkVersion();
+  if (!D?.at || Date.now() - D.at > 5 * 60 * 1000) load();
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => {});
+splash();
 render();
 load();
+setTimeout(checkVersion, 1500);
