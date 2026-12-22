@@ -338,6 +338,9 @@ function vToday() {
   const note = notes().find(n => dOf(n) <= addDaysStr(t, 1));
   if (note && daysBetween(dOf(note), t) <= 7) h += `<div class="card"><div class="k">${icon(TYPES.note.icon)} Mot du coach · ${esc(dayLabel(dOf(note)))}</div>${note.name ? `<div style="font-weight:800">${esc(note.name)}</div>` : ''}<div class="desc">${esc(note.description || '')}</div></div>`;
 
+  const la = lastActivity(); if (la) h += autoHTML(la, true);
+  h += repeatBugHTML();
+
   const evs = evOn(sel);
   const lab = sel === t ? "Aujourd'hui" : JOURS_L[parseD(sel).getDay()] + ' ' + parseD(sel).getDate();
   if (evs.length) evs.forEach(e => h += sessionCard(e, {label: lab, date: sel}));
@@ -643,6 +646,54 @@ function chartWeeks() {
 }
 function actIcon(a) { return a.type === 'WeightTraining' ? TYPES.salle : isRun(a) ? ((a.total_elevation_gain || 0) > 300 ? TYPES.sl : TYPES.ef) : TYPES.note; }
 
+// ---------- Analyse automatique d'une séance (calculée sur le téléphone dès que l'activité est dans Intervals) ----------
+const paceStr = s => { const t = Math.round(s); return `${Math.floor(t / 60)}:${pad(t % 60)}/km`; };
+const paceOf = a => a.distance > 500 && a.moving_time ? a.moving_time / (a.distance / 1000) : null;
+function autoAnalysis(a) {
+  const out = [], gym = a.type === 'WeightTraining', date = dOf(a);
+  const planned = evOn(date).filter(e => e.category === 'WORKOUT' && isGym(e) === gym)[0];
+  const before = (D?.activities || []).filter(x => x.id !== a.id && dOf(x) < date && daysBetween(dOf(x), date) <= 28 && (gym ? x.type === 'WeightTraining' : isRun(x)));
+  const avg = l => l.length ? l.reduce((x, y) => x + y, 0) / l.length : null;
+  if (planned?.moving_time && a.moving_time) {
+    const r = a.moving_time / planned.moving_time;
+    out.push(['Durée', `${dur(a.moving_time)} pour ${dur(planned.moving_time)} prévues : ${r < 0.85 ? 'plus court que prévu' : r > 1.15 ? 'plus long que prévu' : 'conforme au plan'}.`]);
+  }
+  const hr = a.average_heartrate, p = gym ? null : paceOf(a);
+  if (p) {
+    const ref = before.filter(x => paceOf(x) && x.average_heartrate).slice(0, 40);
+    const rp = avg(ref.map(paceOf)), rh = avg(ref.map(x => x.average_heartrate));
+    let t = `${paceStr(p)}${hr ? ` à ${Math.round(hr)} bpm` : ''}.`;
+    if (ref.length >= 3 && hr) t += ` Moyenne de tes ${ref.length} courses des 4 semaines d'avant : ${paceStr(rp)} à ${Math.round(rh)} bpm.`;
+    out.push(['Allure', t]);
+  } else if (gym && hr) out.push(['Cardio', `${Math.round(hr)} bpm de moyenne${a.max_heartrate ? `, ${Math.round(a.max_heartrate)} max` : ''}.`]);
+  if (!gym) {
+    const z = zoneTimes([a], runSettings()), tot = z.reduce((x, y) => x + y, 0);
+    if (tot) {
+      const easy = Math.round((z[0] + z[1]) / tot * 100), ef = planned && ['ef', 'sl'].includes(typeOf(planned));
+      out.push(['Intensité', `${easy} % du temps en zones faciles (Z1-Z2).${ef && easy < 60 ? ' Trop soutenu pour une séance facile : ralentis la prochaine fois.' : ''}`]);
+    }
+  }
+  const load = a.icu_training_load, rl = avg(before.map(x => x.icu_training_load).filter(Boolean));
+  if (load) out.push(['Charge', `${load}${rl && before.length >= 3 ? ` (moyenne récente : ${Math.round(rl)})` : ''}.`]);
+  const fb = ((D?.wellness || []).find(w => w.id === date)?.comments || '').split('\n').filter(l => l.startsWith('[Retour app]') && /salle|muscu/i.test(l.split('|')[0]) === gym).pop();
+  const pain = fb && /Douleur: (Légère|Forte)(?: \(([^)]*)\))?/.exec(fb);
+  if (pain) out.push(['Douleur', `${pain[1].toLowerCase()}${pain[2] ? ' (' + pain[2].trim() + ')' : ''}. ${pain[1] === 'Forte' ? 'Ne cours pas dessus et consulte si ça dure.' : 'Reste en facile tant que ça tire, et arrête si ça augmente.'}`]);
+  return out;
+}
+function autoHTML(a, link) {
+  const l = autoAnalysis(a); if (!l.length) return '';
+  return `<div class="card"${link ? ` data-act="${esc(a.id)}" style="cursor:pointer"` : ' style="margin-top:12px"'}><div class="k">${icon(actIcon(a).icon)} Analyse auto · ${esc(dayLabel(dOf(a)))}</div>${link ? `<div style="font-weight:800">${esc(a.name || 'Séance')}</div>` : ''}${l.map(x => `<div class="small" style="margin-top:6px"><b>${esc(x[0])} :</b> ${esc(x[1])}</div>`).join('')}</div>`;
+}
+function lastActivity() {
+  const a = (D?.activities || []).filter(x => x.start_date_local && (isRun(x) || x.type === 'WeightTraining')).sort((x, y) => y.start_date_local.localeCompare(x.start_date_local))[0];
+  return a && daysBetween(dOf(a), today()) <= 1 ? a : null;
+}
+// Une ligne vide entre « Lignes 4x » et ses étapes : la montre ne garde qu'une répétition.
+function repeatBugHTML() {
+  const bad = workouts().filter(w => dOf(w) >= today() && daysBetween(today(), dOf(w)) <= 7 && /\d+x[ \t]*\r?\n[ \t]*\r?\n[ \t]*-/i.test(w.description || ''));
+  return bad.map(w => `<div class="card"><div class="k">Séance à corriger</div><div class="small">${esc(dayLabel(dOf(w)))}, ${esc(w.name)} : les répétitions n'arriveront pas toutes sur ta montre. Demande au coach de la corriger.</div></div>`).join('');
+}
+
 // ---------- Détail d'une activité : tracé GPS, altitude, cardio, zones ----------
 async function openActivity(id) {
   const a = (D?.activities || []).find(x => String(x.id) === String(id)); if (!a) return;
@@ -660,6 +711,7 @@ async function openActivity(id) {
     ${a.type === 'WeightTraining' ? '' : `<div class="map" id="map"><div class="muted small" style="padding:16px">Chargement du tracé…</div></div><div class="elev" id="elev"></div>`}
     <div class="statgrid">${stats.map(s => `<div class="stat"><b>${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join('')}</div>
     ${zTot ? `<div class="card" style="margin-top:12px"><div class="k">Zones cardio</div><div class="zwrap">${donut(zt.map((v, i) => ({v, c: ZONE_COL[i]})), Math.round((zt[0] + zt[1]) / zTot * 100) + '%', 'facile')}<div class="zlist">${zt.map((v, i) => `<div class="zrow"><i style="background:${ZONE_COL[i]}"></i><span>${ZONE_NOM[i]}</span><b>${Math.round(v / zTot * 100)}%</b><em>${dur(v) || '0'}</em></div>`).join('')}</div></div></div>` : ''}
+    ${autoHTML(a, false)}
     <div id="hrc"></div>`);
   if (a.type === 'WeightTraining') return;
   try {
@@ -738,7 +790,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.5';
+const APP_VERSION = '5.6';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
