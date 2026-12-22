@@ -339,3 +339,5 @@ header h1{background:none;-webkit-background-clip:initial;background-clip:initia
 .sheet-bar button.x{padding:0;width:38px;justify-content:center;color:var(--muted)}
 .sheet-bar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 body.noscroll{overflow:hidden}
+
+.btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
