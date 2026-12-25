@@ -271,6 +271,7 @@ function shoesHTML() {
 // ---------- Actions ----------
 function extraAction(el) {
   const x = el.dataset.x;
+  if (/^chat/.test(x)) return chatAction(el);
   if (x === 'race') return raceSheet();
   if (x === 'recap') return openSheet(recapHTML(true, el.dataset.s));
   if (x === 'addcp') {

@@ -93,7 +93,7 @@ async function load() {
       api('/athlete/0').catch(() => null),
     ]);
     D = {events: events || [], wellness: wellness || [], activities: activities || [], athlete: athlete ? {sportSettings: athlete.sportSettings || []} : null, at: Date.now()};
-    LS.set('cache', D);
+    try { LS.set('cache', D); } catch (e) {} // mémoire pleine : on affiche quand même
   } catch (e) {
     D = D || {events: [], wellness: [], activities: [], at: 0};
     D.error = navigator.onLine ? e.message : 'Hors ligne : données de la dernière synchro.';
@@ -298,6 +298,7 @@ function sessionCard(e, {label = '', full = true, date = dOf(e)} = {}) {
     ${body}
     ${typeOf(e) !== 'salle' && date >= today() && daysBetween(today(), date) <= 6 ? meteoHTML(date, e) : ''}${fuelHTML(e, date)}
     ${src ? `<div class="src">${icon('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5')}<div><b>Source :</b> ${esc(src.source)}<br><span class="muted">${esc(src.objectif)}</span></div></div>` : ''}
+    ${e.id && e.category === 'WORKOUT' && date >= today() ? `<button class="btn ghost sm" data-x="chat-ev" data-id="${esc(e.id)}">Changer cette séance avec le coach</button>` : ''}
   </div>`;
 }
 
@@ -336,6 +337,7 @@ function vToday() {
   h += `<div class="card" style="padding:12px">${weekStrip()}<div class="loc" style="margin-top:10px;align-items:center"><span class="pill" data-act="lieu" style="margin:0;cursor:pointer">📍 ${l ? esc((LIEUX[l.id] || LIEUX.autre).nom) : 'Où es-tu cette semaine ?'}</span><span class="sp" style="flex:1"></span>${weekTotalsInline(monday(new Date()))}</div></div>`;
 
   const la = lastActivity(); if (la) h += autoHTML(la, true);
+  h += chatCardHTML();
   h += repeatBugHTML();
 
   // Une analyse écrite plus ancienne que la dernière séance est périmée : on ne l'affiche plus.
@@ -683,7 +685,7 @@ function autoAnalysis(a) {
 }
 function autoHTML(a, link) {
   const l = autoAnalysis(a); if (!l.length) return '';
-  return `<div class="card"${link ? ` data-act="${esc(a.id)}" style="cursor:pointer"` : ' style="margin-top:12px"'}><div class="k">${icon(actIcon(a).icon)} Analyse auto · ${esc(dayLabel(dOf(a)))}</div>${link ? `<div style="font-weight:800">${esc(a.name || 'Séance')}</div>` : ''}${l.map(x => `<div class="small" style="margin-top:6px"><b>${esc(x[0])} :</b> ${esc(x[1])}</div>`).join('')}</div>`;
+  return `<div class="card"${link ? ` data-act="${esc(a.id)}" style="cursor:pointer"` : ' style="margin-top:12px"'}><div class="k">${icon(actIcon(a).icon)} Analyse auto · ${esc(dayLabel(dOf(a)))}</div>${link ? `<div style="font-weight:800">${esc(a.name || 'Séance')}</div>` : ''}${l.map(x => `<div class="small" style="margin-top:6px"><b>${esc(x[0])} :</b> ${esc(x[1])}</div>`).join('')}<button class="btn ghost sm" data-x="chat-act" data-id="${esc(a.id)}">Analyser en détail avec le coach</button></div>`;
 }
 function lastActivity() {
   const a = (D?.activities || []).filter(x => x.start_date_local && (isRun(x) || x.type === 'WeightTraining')).sort((x, y) => y.start_date_local.localeCompare(x.start_date_local))[0];
@@ -765,8 +767,8 @@ function drawMap(pts) {
   };
   if (window.L) return go();
   if (!navigator.onLine) return fallback();
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
-  const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = go; s.onerror = fallback; document.head.appendChild(s);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; css.integrity = 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H'; css.crossOrigin = ''; document.head.appendChild(css);
+  const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.integrity = 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH'; s.crossOrigin = ''; s.onload = go; s.onerror = fallback; document.head.appendChild(s);
   setTimeout(() => { if (!window.L) fallback(); }, 6000);
 }
 function elevSVG(alt, dist) {
@@ -791,7 +793,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.6';
+const APP_VERSION = '5.7';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -848,9 +850,10 @@ function settingsSheet() {
     <label>Clé API</label><input type="password" id="key" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k)}" placeholder="Colle ta clé ici">
     <button class="btn" data-act="savekey">Enregistrer et tester</button><div id="kmsg"></div>
     ${k ? '<button class="btn ghost sm" data-act="forget">Effacer la clé de ce téléphone</button>' : ''}</div>
+    ${claudeKeyCard()}
     <div class="card"><div class="k">Application</div>
     <div class="vrow"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div></div>
-    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour discuter avec le coach, passe par Claude.</div>`);
+    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise la bulle en haut de l'écran.</div>`);
 }
 async function saveKey() {
   const v = $('#key').value.trim(); if (!v) return;
@@ -941,6 +944,7 @@ document.addEventListener('click', e => {
 });
 $('#refresh').addEventListener('click', load);
 $('#gear').addEventListener('click', settingsSheet);
+$('#talk').addEventListener('click', () => chatSheet());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   checkVersion();
