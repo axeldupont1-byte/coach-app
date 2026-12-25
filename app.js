@@ -335,11 +335,12 @@ function vToday() {
   const l = lieuFresh();
   h += `<div class="card" style="padding:12px">${weekStrip()}<div class="loc" style="margin-top:10px;align-items:center"><span class="pill" data-act="lieu" style="margin:0;cursor:pointer">📍 ${l ? esc((LIEUX[l.id] || LIEUX.autre).nom) : 'Où es-tu cette semaine ?'}</span><span class="sp" style="flex:1"></span>${weekTotalsInline(monday(new Date()))}</div></div>`;
 
-  const note = notes().find(n => dOf(n) <= addDaysStr(t, 1));
-  if (note && daysBetween(dOf(note), t) <= 7) h += `<div class="card"><div class="k">${icon(TYPES.note.icon)} Mot du coach · ${esc(dayLabel(dOf(note)))}</div>${note.name ? `<div style="font-weight:800">${esc(note.name)}</div>` : ''}<div class="desc">${esc(note.description || '')}</div></div>`;
-
   const la = lastActivity(); if (la) h += autoHTML(la, true);
   h += repeatBugHTML();
+
+  // Une analyse écrite plus ancienne que la dernière séance est périmée : on ne l'affiche plus.
+  const note = notes().find(n => dOf(n) <= addDaysStr(t, 1) && !(la && /^analyse/i.test(n.name || '') && dOf(n) < dOf(la)));
+  if (note && daysBetween(dOf(note), t) <= 7) h += `<div class="card"><div class="k">${icon(TYPES.note.icon)} Mot du coach · ${esc(dayLabel(dOf(note)))}</div>${note.name ? `<div style="font-weight:800">${esc(note.name)}</div>` : ''}<div class="desc">${esc(note.description || '')}</div></div>`;
 
   const evs = evOn(sel);
   const lab = sel === t ? "Aujourd'hui" : JOURS_L[parseD(sel).getDay()] + ' ' + parseD(sel).getDate();
