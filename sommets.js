@@ -78,7 +78,7 @@ function heroShell(cfg) {
     <div class="som-stage" id="somStage">
       <img id="somSky" src="${cfg.phone ? 'relief-ph.jpg' : 'relief.jpg'}" alt="" draggable="false">
       <div class="som-shade"></div>
-      <svg class="som-ridge" role="img" aria-label="Chaque sommet est le dénivelé de la grosse sortie de la semaine" width="10" height="600"><g id="somRidge"><path class="ridge" d="${path}"/>${faces.map(f => f ? `<path class="face" d="${f}"/>` : '').join('')}${peaks}</g></svg>
+      <svg class="som-ridge" role="img" aria-label="Chaque sommet est le dénivelé de la grosse sortie de la semaine" width="10" height="600"><g id="somRidge"><path class="ridge" d="${path}"/>${faces.map((f, i) => f ? `<path class="face" data-i="${i}" d="${f}"/>` : '').join('')}${peaks}</g></svg>
     </div>
     <div class="som-title"><p id="somWhen"></p><h2 id="somName"></h2><p id="somSub"></p></div>
     <button class="glass som-count" data-x="race" id="somCount"></button>
@@ -100,6 +100,7 @@ function heroUpdate() {
   $('#somBack').hidden = w.off === 0;
   $('.som-hero').classList.toggle('away', w.off !== 0);
   $('#somPrev').disabled = i === 0; $('#somNext').disabled = i === SOM.weeks.length - 1;
+  document.querySelectorAll('#somRidge .face').forEach(f => f.classList.toggle('on', +f.dataset.i === i));
   document.querySelectorAll('#somRidge .pk').forEach(g => {
     const k = +g.dataset.i, on = k === i;
     g.classList.toggle('on', on);

@@ -438,7 +438,7 @@ function vForme() {
   const recCol = rec >= 66 ? 'var(--t-sl)' : rec >= 40 ? 'var(--z3)' : 'var(--t-qual)';
   const recTxt = rec >= 66 ? 'Prêt pour une séance dure' : rec >= 40 ? 'Ok pour une séance normale' : 'Privilégie la récup';
   h += `<div class="card"><div class="k">Récupération du jour</div>
-    <div class="rings">${ring(rec / 100, recCol, rec, 'récup')}${ring((sleepS ?? (sleepH ? sleepH / 3600 / 8 * 100 : 0)) / 100, '#6366f1', sleepS != null ? Math.round(sleepS) : (sleepH ? dur(sleepH) : '—'), 'sommeil')}${ring(Math.min(1, (w.ctl || 0) / 60), '#2563eb', Math.round(w.ctl || 0), 'forme')}</div>
+    <div class="rings">${ring(rec / 100, recCol, rec, 'récup')}${ring((sleepS ?? (sleepH ? sleepH / 3600 / 8 * 100 : 0)) / 100, '#7fb3a8', sleepS != null ? Math.round(sleepS) : (sleepH ? dur(sleepH) : '—'), 'sommeil')}${ring(Math.min(1, (w.ctl || 0) / 60), '#7fb3a8', Math.round(w.ctl || 0), 'forme')}</div>
     <div class="reco" style="border-color:${recCol}"><b style="color:${recCol}">${recTxt}</b><span class="muted small">Calculé sur ta fraîcheur (TSB ${tsb != null ? (tsb > 0 ? '+' : '') + tsb : '—'}), ta VFC et ta FC de repos des 7 derniers jours comparées à ta moyenne.</span></div></div>`;
 
   // 2. Cœur : VO2max, FC repos, FC max, VFC
@@ -478,8 +478,8 @@ function vForme() {
   if (nights.some(n => n.sleepSecs)) {
     const mx = Math.max(...nights.map(n => n.sleepSecs || 0), 8 * 3600);
     h += `<div class="card"><div class="k">Sommeil · 14 nuits<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">moy. ${dur(avg(nights.map(n => n.sleepSecs)))}</span></div>
-      <div class="sleep">${nights.map(n => { const s = n.sleepScore; const col = s == null ? '#6366f1' : s >= 80 ? '#6366f1' : s >= 60 ? '#a78bfa' : '#f59e0b'; return `<div><i style="height:${(n.sleepSecs || 0) / mx * 80}px;background:${col}"></i><span>${parseD(n.id).getDate()}</span></div>`; }).join('')}</div>
-      <div class="legend"><span><i style="background:#6366f1"></i>Bonne nuit</span><span><i style="background:#a78bfa"></i>Moyenne</span><span><i style="background:#f59e0b"></i>Mauvaise</span>${last('weight') ? `<span>Poids : ${last('weight')} kg</span>` : ''}${last('steps') ? `<span>Pas hier : ${Number(last('steps')).toLocaleString('fr-FR')}</span>` : ''}</div></div>`;
+      <div class="sleep">${nights.map(n => { const s = n.sleepScore; const col = s == null ? '#7fb3a8' : s >= 80 ? '#7fb3a8' : s >= 60 ? '#4f7a70' : '#f59e0b'; return `<div><i style="height:${(n.sleepSecs || 0) / mx * 80}px;background:${col}"></i><span>${parseD(n.id).getDate()}</span></div>`; }).join('')}</div>
+      <div class="legend"><span><i style="background:#7fb3a8"></i>Bonne nuit</span><span><i style="background:#4f7a70"></i>Moyenne</span><span><i style="background:#f59e0b"></i>Mauvaise</span>${last('weight') ? `<span>Poids : ${last('weight')} kg</span>` : ''}${last('steps') ? `<span>Pas hier : ${Number(last('steps')).toLocaleString('fr-FR')}</span>` : ''}</div></div>`;
   }
 
   // 6. Activités
@@ -501,13 +501,13 @@ function chartFit(well) {
   const line = (arr, fy) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${fy(v).toFixed(1)}`).join('');
   const area = `${line(pts.map(p => p.ctl), y)}L${x(pts.length - 1)},${H * 0.56}L${x(0)},${H * 0.56}Z`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Forme, fatigue et fraîcheur sur 60 jours">
-    <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2563eb" stop-opacity=".25"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7fb3a8" stop-opacity=".25"/><stop offset="1" stop-color="#7fb3a8" stop-opacity="0"/></linearGradient></defs>
     <path d="${area}" fill="url(#g1)"/>
-    <path d="${line(pts.map(p => p.atl), y)}" fill="none" stroke="#a855f7" stroke-width="2" opacity=".85"/>
-    <path d="${line(pts.map(p => p.ctl), y)}" fill="none" stroke="#2563eb" stroke-width="3"/>
+    <path d="${line(pts.map(p => p.atl), y)}" fill="none" stroke="#d9c68f" stroke-width="2" opacity=".85"/>
+    <path d="${line(pts.map(p => p.ctl), y)}" fill="none" stroke="#7fb3a8" stroke-width="3"/>
     <line x1="${P}" x2="${W - P}" y1="${yt(0)}" y2="${yt(0)}" stroke="currentColor" opacity=".15"/>
-    <path d="${line(tsb, yt)}" fill="none" stroke="#ea580c" stroke-width="2"/>
-  </svg><div class="legend"><span><i style="background:#2563eb"></i>Forme (CTL)</span><span><i style="background:#a855f7"></i>Fatigue (ATL)</span><span><i style="background:#ea580c"></i>Fraîcheur (TSB)</span></div>`;
+    <path d="${line(tsb, yt)}" fill="none" stroke="#e8843c" stroke-width="2"/>
+  </svg><div class="legend"><span><i style="background:#7fb3a8"></i>Forme (CTL)</span><span><i style="background:#d9c68f"></i>Fatigue (ATL)</span><span><i style="background:#e8843c"></i>Fraîcheur (TSB)</span></div>`;
 }
 function chartWeeks() {
   const m0 = monday(new Date()); const weeks = [];
@@ -640,10 +640,10 @@ function drawMap(pts, wpts = []) {
       el.innerHTML = '';
       const map = L.map(el, {zoomControl: false, attributionControl: true});
       L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 16, attribution: '© OpenStreetMap, © OpenTopoMap'}).addTo(map);
-      const line = L.polyline(pts, {color: '#ea580c', weight: 4}).addTo(map);
+      const line = L.polyline(pts, {color: '#e8843c', weight: 4}).addTo(map);
       L.circleMarker(pts[0], {radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2}).addTo(map);
       L.circleMarker(pts[pts.length - 1], {radius: 6, color: '#fff', fillColor: '#dc2626', fillOpacity: 1, weight: 2}).addTo(map);
-      wpts.forEach(w => L.circleMarker([w[0], w[1]], {radius: 5, color: '#fff', fillColor: '#2563eb', fillOpacity: 1, weight: 2}).bindTooltip(esc(w[2])).addTo(map));
+      wpts.forEach(w => L.circleMarker([w[0], w[1]], {radius: 5, color: '#fff', fillColor: '#7fb3a8', fillOpacity: 1, weight: 2}).bindTooltip(esc(w[2])).addTo(map));
       map.fitBounds(line.getBounds(), {padding: [16, 16]});
     } catch (e) { fallback(); }
   };
