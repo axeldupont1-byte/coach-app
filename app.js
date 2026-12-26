@@ -668,7 +668,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '6.2';
+const APP_VERSION = '6.3';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -706,6 +706,12 @@ function splash(replay) {
   s.innerHTML = `<div class="sp-mot" aria-label="Coach">${[...'COACH'].map((c, i) => `<span style="--i:${i}" aria-hidden="true"><b>${c}</b></span>`).join('')}</div>`;
   document.body.appendChild(s);
   const end = () => s.remove();
+  // iPhone n'autorise le son qu'après un toucher : l'intro attend ce toucher pour partir avec son son.
+  if (IPHONE && !replay && SON.on()) {
+    s.classList.add('wait'); s.insertAdjacentHTML('beforeend', '<p class="sp-go">Touche pour démarrer</p>');
+    s.addEventListener('click', () => { s.classList.remove('wait'); SON.ecoute('intro', SON.pack()); setTimeout(end, 1150); }, {once: true});
+    return;
+  }
   s.addEventListener('click', end);
   setTimeout(end, 1150);
   SON.intro();
@@ -723,7 +729,7 @@ function settingsSheet() {
     ${k ? '<button class="btn ghost sm" data-act="forget">Effacer la clé de ce téléphone</button>' : ''}</div>
     ${claudeKeyCard()}
     <div class="card"><div class="k">Sons</div>
-    <div class="vrow"><div><b id="sonLab">${SON.on() ? 'Activés' : 'Coupés'}</b><div class="muted small">Sur iPhone, rien ne sort en mode silencieux ni à l'ouverture avant ton premier toucher.</div></div><button class="btn sm" data-act="son" id="sonBtn">${SON.on() ? 'Couper' : 'Activer'}</button></div>
+    <div class="vrow"><div><b id="sonLab">${SON.on() ? 'Activés' : 'Coupés'}</b><div class="muted small">${IPHONE ? 'Un son à l’intro, puis une vibration à chaque toucher. Pas de son en mode silencieux.' : 'Un son à l’intro et quand tu touches un élément.'}</div></div><button class="btn sm" data-act="son" id="sonBtn">${SON.on() ? 'Couper' : 'Activer'}</button></div>
     <div class="chips" id="sonPacks">${SON.packs().map(p => `<button class="chip ${p.id === SON.pack() ? 'on' : ''}" data-act="sonpack" data-p="${p.id}" aria-pressed="${p.id === SON.pack()}">${esc(p.nom)}</button>`).join('')}</div>
     <button class="btn ghost sm" data-act="intro">Revoir l'intro avec le son</button></div>
     <div class="card"><div class="k">Application</div>

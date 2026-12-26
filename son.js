@@ -1,6 +1,8 @@
 'use strict';
 /* Sons de l'app : fabriqués par le téléphone (Web Audio), aucun fichier à télécharger.
    iPhone : rien ne sort avant le premier toucher, ni en mode silencieux. */
+// sur iPhone : le son seulement à l'intro, la vibration remplace les sons au toucher
+const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 const SON = (() => {
   let ac = null, out = null, last = 0;
   const on = () => localStorage.getItem('son') !== '0';
@@ -103,6 +105,7 @@ const SON = (() => {
   };
   const pack = () => PACKS[localStorage.getItem('sonPack')] ? localStorage.getItem('sonPack') : 'doux';
   function play(name, p) {
+    if (IPHONE && name !== 'intro') return;
     if (!on() || !ctx() || ac.state !== 'running') return;
     if (name === 'tick' && performance.now() - last < 60) return;
     last = performance.now();
@@ -113,7 +116,7 @@ const SON = (() => {
   ['pointerdown', 'touchend', 'keydown'].forEach(t => window.addEventListener(t, wake, {capture: true, passive: true}));
   // Quel son pour quel élément (écouté avant que l'app ne redessine l'écran).
   window.addEventListener('click', e => {
-    const t = e.target; if (!t.closest) return;
+    const t = e.target; if (!t.closest || t.matches('input[data-hap]')) return;
     const hit = s => t.closest(s);
     let n = null;
     if (hit('[data-act=son],[data-act=sonpack],[data-ecoute]') || hit('.splash')) return;
@@ -131,7 +134,7 @@ const SON = (() => {
     packs: () => Object.entries(PACKS).map(([id, p]) => ({id, nom: p.nom, desc: p.desc})),
     // écoute d'un son précis d'un style, même si le navigateur dort encore
     ecoute(name, p) { if (!ctx()) return; ac.resume().then(() => { try { PACKS[p][name](); } catch (e) {} }).catch(() => {}); },
-    choose(p) { localStorage.setItem('sonPack', p); if (!on()) localStorage.setItem('son', '1'); this.ecoute('sent', p); },
+    choose(p) { localStorage.setItem('sonPack', p); if (!on()) localStorage.setItem('son', '1'); this.ecoute(IPHONE ? 'intro' : 'sent', p); },
     ready: () => ac?.state === 'running',
     toggle() { localStorage.setItem('son', on() ? '0' : '1'); if (on()) { wake(); (ac?.resume() || Promise.resolve()).then(() => play('check')); } return on(); },
     // à l'ouverture : joue si le navigateur le permet déjà, sinon reste silencieux
