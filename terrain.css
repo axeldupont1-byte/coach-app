@@ -123,3 +123,36 @@ nav button.on{background:var(--brand);color:var(--on)}
   .sp-in{left:max(48px,calc(50% - 632px));top:116px}
   .sp-k{font-size:16px}.sp-t{font-size:clamp(150px,15vw,230px);line-height:.84;margin:10px 0 .24em}.sp-j{font-size:23px}
 }
+
+/* une donnée s'ouvre au toucher */
+[data-x=stat]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+[data-x=stat]:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+[data-x=stat]:active{opacity:.75}
+.card[data-x=stat]{position:relative}
+.card[data-x=stat]::after{content:'';position:absolute;top:18px;right:16px;width:7px;height:7px;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.card[data-x=stat]>.k:first-child{padding-right:18px}
+.lk{text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover){.card[data-x=stat]:hover,.stat[data-x=stat]:hover,.badge[data-x=stat]:hover{background:#334036}}
+
+/* fenêtre de détail */
+.dx{padding-bottom:8px}
+.dx-v{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 0 8px}
+.dx-v b{font-family:var(--disp);font-weight:800;font-size:76px;line-height:.9;letter-spacing:-.025em}
+.dx-v span{color:var(--muted)}
+.dx-e{display:inline-block;background:var(--ec);color:var(--on);font-weight:700;font-size:15px;padding:4px 10px;border-radius:2px}
+.dx h3{font-family:var(--disp);font-size:23px;line-height:1.1;font-weight:700;margin:26px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+.dx p{margin:0 0 8px;max-width:62ch;text-wrap:pretty}
+.dx-f{margin:16px 0 0}
+.dx-f div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}
+.dx-f dt{color:var(--muted)}.dx-f dd{margin:0;font-weight:700;text-align:right}
+.dx-r div{display:grid;grid-template-columns:minmax(104px,34%) 1fr;gap:12px;padding:10px;border-top:1px solid var(--line)}
+.dx-r div.on{background:var(--ink);color:var(--on)}
+.dx .seg{flex-wrap:wrap}.dx .btn{margin-top:22px}
+.lc svg,.bc{display:block;width:100%;height:auto;touch-action:pan-y}
+.lc text,.bc text{font:500 12px var(--mono);fill:var(--muted)}
+.bc text.on{fill:var(--ink);font-size:13px}
+.lc-r{display:flex;align-items:baseline;gap:10px;min-height:28px;color:var(--muted);font-size:14px}
+.lc-r b{color:var(--ink);font-size:17px}
+
+/* pas de zoom au doigt, ni à la saisie (iOS zoome sous 16 px) */
+@media (pointer:coarse){html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}input,select,textarea{font-size:16px!important}}

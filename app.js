@@ -327,10 +327,10 @@ function formeStats(w) {
   else if (tsb < -10) { lab = 'En charge'; col = 'var(--t-cote)'; }
   else if (tsb > 10) { lab = 'Frais'; col = 'var(--t-ef)'; }
   return `<div class="row">
-    <div class="stat"><b>${Math.round(w.ctl ?? 0)}</b><span>Forme · CTL</span></div>
-    <div class="stat"><b>${Math.round(w.atl ?? 0)}</b><span>Fatigue · ATL</span></div>
-    <div class="stat"><b style="color:${col}">${tsb > 0 ? '+' : ''}${tsb}</b><span>Fraîcheur · TSB</span></div></div>
-    <div style="margin-top:10px"><span class="pill c" style="background:${col}">${lab}</span>${w.hrv ? `<span class="pill">VFC ${Math.round(w.hrv)}</span>` : ''}${w.restingHR ? `<span class="pill">FC repos ${w.restingHR}</span>` : ''}${w.sleepSecs ? `<span class="pill">Sommeil ${dur(w.sleepSecs)}</span>` : ''}</div>`;
+    <div class="stat"${sk('ctl')}><b>${Math.round(w.ctl ?? 0)}</b><span>Forme · CTL</span></div>
+    <div class="stat"${sk('atl')}><b>${Math.round(w.atl ?? 0)}</b><span>Fatigue · ATL</span></div>
+    <div class="stat"${sk('tsb')}><b style="color:${col}">${tsb > 0 ? '+' : ''}${tsb}</b><span>Fraîcheur · TSB</span></div></div>
+    <div style="margin-top:10px"><span class="pill c"${sk('tsb')} style="background:${col}">${lab}</span>${w.hrv ? `<span class="pill"${sk('hrv')}>VFC ${Math.round(w.hrv)}</span>` : ''}${w.restingHR ? `<span class="pill"${sk('rhr')}>FC repos ${w.restingHR}</span>` : ''}${w.sleepSecs ? `<span class="pill"${sk('sleep')}>Sommeil ${dur(w.sleepSecs)}</span>` : ''}</div>`;
 }
 
 // ---------- Retour ----------
@@ -426,36 +426,29 @@ function vForme() {
   let h = '';
 
   // 1. Récupération du jour : anneaux
-  const tsb = w.ctl != null ? Math.round(w.ctl - w.atl) : null;
-  const hrv7 = avg(series('hrv', 7)), hrv60 = avg(series('hrv', 60)), hrvSd = sd(series('hrv', 60));
-  const rhr7 = avg(series('restingHR', 7)), rhr60 = avg(series('restingHR', 60));
+  const {tsb, hrv7, hrv60, hrvSd, rhr7, rhr60, rec} = recovery();
   const sleepS = last('sleepScore'), sleepH = last('sleepSecs');
-  let rec = 55; // score de récup maison (0-100) : TSB + VFC + FC repos
-  if (tsb != null) rec += Math.max(-25, Math.min(25, tsb));
-  if (hrv7 && hrv60) rec += Math.max(-15, Math.min(15, (hrv7 - hrv60) / (hrvSd || 5) * 8));
-  if (rhr7 && rhr60) rec -= Math.max(-10, Math.min(10, (rhr7 - rhr60) * 3));
-  rec = Math.round(Math.max(0, Math.min(100, rec)));
   const recCol = rec >= 66 ? 'var(--t-sl)' : rec >= 40 ? 'var(--z3)' : 'var(--t-qual)';
   const recTxt = rec >= 66 ? 'Prêt pour une séance dure' : rec >= 40 ? 'Ok pour une séance normale' : 'Privilégie la récup';
   h += `<div class="card"><div class="k">Récupération du jour</div>
-    <div class="rings">${ring(rec / 100, recCol, rec, 'récup')}${ring((sleepS ?? (sleepH ? sleepH / 3600 / 8 * 100 : 0)) / 100, '#7fb3a8', sleepS != null ? Math.round(sleepS) : (sleepH ? dur(sleepH) : '—'), 'sommeil')}${ring(Math.min(1, (w.ctl || 0) / 60), '#7fb3a8', Math.round(w.ctl || 0), 'forme')}</div>
-    <div class="reco" style="border-color:${recCol}"><b style="color:${recCol}">${recTxt}</b><span class="muted small">Calculé sur ta fraîcheur (TSB ${tsb != null ? (tsb > 0 ? '+' : '') + tsb : '—'}), ta VFC et ta FC de repos des 7 derniers jours comparées à ta moyenne.</span></div></div>`;
+    <div class="rings"><div${sk('rec')}>${ring(rec / 100, recCol, rec, 'récup')}</div><div${sk('sleep')}>${ring((sleepS ?? (sleepH ? sleepH / 3600 / 8 * 100 : 0)) / 100, '#7fb3a8', sleepS != null ? Math.round(sleepS) : (sleepH ? dur(sleepH) : '—'), 'sommeil')}</div><div${sk('ctl')}>${ring(Math.min(1, (w.ctl || 0) / 60), '#7fb3a8', Math.round(w.ctl || 0), 'forme')}</div></div>
+    <div class="reco"${sk('rec')} style="border-color:${recCol}"><b style="color:${recCol}">${recTxt}</b><span class="muted small">Calculé sur ta fraîcheur (TSB ${tsb != null ? (tsb > 0 ? '+' : '') + tsb : '—'}), ta VFC et ta FC de repos des 7 derniers jours comparées à ta moyenne.</span></div></div>`;
 
   // 2. Cœur : VO2max, FC repos, FC max, VFC
   const vo2 = last('vo2max');
   h += `<div class="grid2">
-    <div class="card tile">${gauge(vo2 ? Math.round(vo2) : null, 30, 70, [[30, 40, '#ef4444'], [40, 47, '#f59e0b'], [47, 54, '#22c55e'], [54, 61, '#3b82f6'], [61, 70, '#7c3aed']], 'VO2max', 'ml/kg/min')}
-      <div class="tiny muted">${vo2 ? (vo2 >= 54 ? 'Excellent' : vo2 >= 47 ? 'Très bon' : vo2 >= 40 ? 'Bon' : 'Moyen') + ' (estimation Garmin)' : 'Pas encore remontée par Garmin'}</div></div>
-    <div class="card tile"><div class="k">FC repos</div><div class="bignum">${rhr7 ? Math.round(rhr7) : (w.restingHR || '—')}<small> bpm</small></div>${spark(series('restingHR', 30), '#ef4444')}<div class="tiny muted">moy. 7 j · ${rhr60 ? 'base ' + Math.round(rhr60) : ''}</div></div>
-    <div class="card tile"><div class="k">VFC (nuit)</div><div class="bignum">${hrv7 ? Math.round(hrv7) : '—'}<small> ms</small></div>${spark(series('hrv', 30), '#16a34a', {band: hrv60 ? [hrv60 - hrvSd, hrv60 + hrvSd] : null})}<div class="tiny muted">${hrv7 && hrv60 ? (hrv7 < hrv60 - hrvSd ? 'Sous ta normale ⚠︎' : hrv7 > hrv60 + hrvSd ? 'Au-dessus de ta normale' : 'Dans ta normale ✓') : 'bande = ta normale'}</div></div>
-    <div class="card tile"><div class="k">FC max</div><div class="bignum">${rs.max || '—'}<small> bpm</small></div><div class="tiny muted" style="margin-top:6px">${rs.lthr ? 'Seuil (LTHR) : <b>' + rs.lthr + '</b> bpm<br>' : ''}Max vu sur 10 sem. : ${rs.maxSeen || '—'} bpm${rs.resting && rs.max ? '<br>Réserve : ' + (rs.max - rs.resting) + ' bpm' : ''}</div></div>
+    <div class="card tile"${sk('vo2')}>${gauge(vo2 ? Math.round(vo2) : null, 30, 70, [[30, 40, '#ef4444'], [40, 47, '#f59e0b'], [47, 54, '#22c55e'], [54, 61, '#3b82f6'], [61, 70, '#7c3aed']], 'VO2max', 'ml/kg/min')}
+      <div class="tiny muted">${vo2 ? (vo2Rate(vo2) ? vo2Rate(vo2).nom + ' pour ton âge' : 'Estimation Garmin') : 'Pas encore remontée par Garmin'}</div></div>
+    <div class="card tile"${sk('rhr')}><div class="k">FC repos</div><div class="bignum">${rhr7 ? Math.round(rhr7) : (w.restingHR || '—')}<small> bpm</small></div>${spark(series('restingHR', 30), '#ef4444')}<div class="tiny muted">moy. 7 j · ${rhr60 ? 'base ' + Math.round(rhr60) : ''}</div></div>
+    <div class="card tile"${sk('hrv')}><div class="k">VFC (nuit)</div><div class="bignum">${hrv7 ? Math.round(hrv7) : '—'}<small> ms</small></div>${spark(series('hrv', 30), '#16a34a', {band: hrv60 ? [hrv60 - hrvSd, hrv60 + hrvSd] : null})}<div class="tiny muted">${hrv7 && hrv60 ? (hrv7 < hrv60 - hrvSd ? 'Sous ta normale ⚠︎' : hrv7 > hrv60 + hrvSd ? 'Au-dessus de ta normale' : 'Dans ta normale ✓') : 'bande = ta normale'}</div></div>
+    <div class="card tile"${sk('hrmax')}><div class="k">FC max</div><div class="bignum">${rs.max || '—'}<small> bpm</small></div><div class="tiny muted" style="margin-top:6px">${rs.lthr ? 'Seuil (LTHR) : <b>' + rs.lthr + '</b> bpm<br>' : ''}Max vu sur 12 mois : ${rs.maxSeen || '—'} bpm${rs.resting && rs.max ? '<br>Réserve : ' + (rs.max - rs.resting) + ' bpm' : ''}</div></div>
   </div>`;
 
   // 3. Zones cardio sur 4 semaines (donut) + tes zones
   const acts28 = (D?.activities || []).filter(a => isRun(a) && daysBetween(dOf(a), today()) <= 28);
   const zt = zoneTimes(acts28, rs); const zTot = zt.reduce((a, b) => a + b, 0);
   const easy = zTot ? Math.round((zt[0] + zt[1]) / zTot * 100) : null;
-  h += `<div class="card"><div class="k">Zones cardio · 4 dernières semaines</div>
+  h += `<div class="card"${sk('zones')}><div class="k">Zones cardio · 4 dernières semaines</div>
     <div class="zwrap">${donut(zt.map((v, i) => ({v, c: ZONE_COL[i]})), easy != null ? easy + '%' : '—', 'facile')}
     <div class="zlist">${zt.map((v, i) => `<div class="zrow"><i style="background:${ZONE_COL[i]}"></i><span>${ZONE_NOM[i]}</span><b>${zTot ? Math.round(v / zTot * 100) : 0}%</b><em>${dur(v) || '0'}</em></div>`).join('')}</div></div>
     <div class="reco" style="border-color:${easy >= 75 ? 'var(--t-sl)' : 'var(--z3)'}"><span class="small">${easy == null ? 'Pas de données cardio sur la période.' : easy >= 75 ? `Bon équilibre : ${easy} % en facile (objectif ~80 %).` : `Seulement ${easy} % en facile : ralentis tes footings et sorties longues (objectif ~80 %).`}</span></div>
@@ -465,21 +458,21 @@ function vForme() {
   // 4. Charge d'entraînement
   const acwr = w.ctl ? (w.atl / w.ctl) : null;
   h += `<div class="grid2">
-    <div class="card tile">${gauge(acwr != null ? +acwr.toFixed(2) : null, 0.5, 2, [[0.5, 0.8, '#94a3b8'], [0.8, 1.3, '#22c55e'], [1.3, 1.5, '#f59e0b'], [1.5, 2, '#ef4444']], 'Ratio charge aiguë / chronique', '')}
-      <div class="tiny muted">${acwr == null ? '' : acwr > 1.5 ? 'Hausse trop rapide : risque de blessure' : acwr > 1.3 ? 'Hausse soutenue, surveille' : acwr >= 0.8 ? 'Zone optimale' : 'Charge en baisse'}</div></div>
-    <div class="card tile">${gauge(tsb, -40, 30, [[-40, -25, '#ef4444'], [-25, -10, '#f59e0b'], [-10, 5, '#22c55e'], [5, 30, '#3b82f6']], 'Fraîcheur (TSB)', '')}
+    <div class="card tile"${sk('acwr')}>${gauge(acwr != null ? +acwr.toFixed(2) : null, 0.5, 2, [[0.5, 0.8, '#94a3b8'], [0.8, 1.3, '#22c55e'], [1.3, 1.5, '#f59e0b'], [1.5, 2, '#ef4444']], 'Ratio charge aiguë / chronique', '')}
+      <div class="tiny muted">${acwr == null ? '' : acwr > 1.5 ? 'Hausse très rapide : lève le pied' : acwr > 1.3 ? 'Hausse soutenue, surveille' : acwr >= 0.8 ? 'Progression régulière' : 'Charge en baisse'}</div></div>
+    <div class="card tile"${sk('tsb')}>${gauge(tsb, -40, 30, [[-40, -25, '#ef4444'], [-25, -10, '#f59e0b'], [-10, 5, '#22c55e'], [5, 30, '#3b82f6']], 'Fraîcheur (TSB)', '')}
       <div class="tiny muted">${tsb == null ? '' : tsb < -25 ? 'Très fatigué' : tsb < -10 ? 'En charge : normal en bloc' : tsb <= 5 ? 'Équilibré' : 'Frais : idéal avant une course'}</div></div>
   </div>
-  <div class="card"><div class="k">Forme, fatigue, fraîcheur · 60 jours</div>${chartFit(W)}</div>
-  <div class="card"><div class="k">Volume par semaine</div>${chartWeeks()}</div>`;
+  <div class="card"${sk('ctl')}><div class="k">Forme, fatigue, fraîcheur · 60 jours</div>${chartFit(W)}</div>
+  <div class="card"${sk('wk:t:' + ymd(monday(new Date())))}><div class="k">Volume par semaine</div>${chartWeeks()}</div>`;
 
   // 5. Sommeil
   const nights = W.slice(-14);
   if (nights.some(n => n.sleepSecs)) {
     const mx = Math.max(...nights.map(n => n.sleepSecs || 0), 8 * 3600);
-    h += `<div class="card"><div class="k">Sommeil · 14 nuits<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">moy. ${dur(avg(nights.map(n => n.sleepSecs)))}</span></div>
+    h += `<div class="card"${sk('sleep')}><div class="k">Sommeil · 14 nuits<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">moy. ${dur(avg(nights.map(n => n.sleepSecs)))}</span></div>
       <div class="sleep">${nights.map(n => { const s = n.sleepScore; const col = s == null ? '#7fb3a8' : s >= 80 ? '#7fb3a8' : s >= 60 ? '#4f7a70' : '#f59e0b'; return `<div><i style="height:${(n.sleepSecs || 0) / mx * 80}px;background:${col}"></i><span>${parseD(n.id).getDate()}</span></div>`; }).join('')}</div>
-      <div class="legend"><span><i style="background:#7fb3a8"></i>Bonne nuit</span><span><i style="background:#4f7a70"></i>Moyenne</span><span><i style="background:#f59e0b"></i>Mauvaise</span>${last('weight') ? `<span>Poids : ${last('weight')} kg</span>` : ''}${last('steps') ? `<span>Pas hier : ${Number(last('steps')).toLocaleString('fr-FR')}</span>` : ''}</div></div>`;
+      <div class="legend"><span><i style="background:#7fb3a8"></i>Bonne nuit</span><span><i style="background:#4f7a70"></i>Moyenne</span><span><i style="background:#f59e0b"></i>Mauvaise</span>${last('weight') ? `<span class="lk"${sk('weight')}>Poids : ${last('weight')} kg</span>` : ''}${last('steps') ? `<span class="lk"${sk('steps')}>Pas hier : ${Number(last('steps')).toLocaleString('fr-FR')}</span>` : ''}</div></div>`;
   }
 
   // 6. Activités
@@ -584,17 +577,17 @@ async function openActivity(id) {
   const planned = evOn(dOf(a)).filter(e => isGym(e) === (a.type === 'WeightTraining'))[0];
   const pace = a.distance && a.moving_time && isRun(a) ? (() => { const s = a.moving_time / (a.distance / 1000); return `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}/km`; })() : '';
   const stats = [
-    ['Durée', dur(a.moving_time)], ['Distance', km(a.distance)], ['D+', a.total_elevation_gain ? Math.round(a.total_elevation_gain) + ' m' : ''], ['Allure', pace],
-    ['FC moy.', a.average_heartrate ? Math.round(a.average_heartrate) + ' bpm' : ''], ['FC max', a.max_heartrate ? Math.round(a.max_heartrate) + ' bpm' : ''],
-    ['Cadence', a.average_cadence ? Math.round(a.average_cadence * (a.average_cadence < 120 ? 2 : 1)) + ' ppm' : ''], ['Calories', a.calories ? Math.round(a.calories) + ' kcal' : ''],
-    ['Charge', a.icu_training_load || ''], ['RPE', a.icu_rpe || ''],
+    ['Durée', dur(a.moving_time), 'dur'], ['Distance', km(a.distance), 'dist'], ['D+', a.total_elevation_gain ? Math.round(a.total_elevation_gain) + ' m' : '', 'dp'], ['Allure', pace, 'pace'],
+    ['FC moy.', a.average_heartrate ? Math.round(a.average_heartrate) + ' bpm' : '', 'hr'], ['FC max', a.max_heartrate ? Math.round(a.max_heartrate) + ' bpm' : '', 'hrmax'],
+    ['Cadence', a.average_cadence ? Math.round(a.average_cadence * (a.average_cadence < 120 ? 2 : 1)) + ' ppm' : '', 'cad'], ['Calories', a.calories ? Math.round(a.calories) + ' kcal' : '', 'cal'],
+    ['Charge', a.icu_training_load || '', 'load'], ['RPE', a.icu_rpe || '', 'rpe'],
   ].filter(s => s[1]);
   const rs = runSettings();
   const zt = zoneTimes([a], rs); const zTot = zt.reduce((x, y) => x + y, 0);
   openSheet(`<div class="h2">${esc(a.name || 'Activité')}</div><div class="muted small">${esc(dayLabel(dOf(a)))}${planned ? ' · prévu : ' + esc(planned.name) : ''}</div>
     ${a.type === 'WeightTraining' ? '' : `<div class="map" id="map"><div class="muted small" style="padding:16px">Chargement du tracé…</div></div><div class="elev" id="elev"></div>`}
-    <div class="statgrid">${stats.map(s => `<div class="stat"><b>${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join('')}</div>
-    ${zTot ? `<div class="card" style="margin-top:12px"><div class="k">Zones cardio</div><div class="zwrap">${donut(zt.map((v, i) => ({v, c: ZONE_COL[i]})), Math.round((zt[0] + zt[1]) / zTot * 100) + '%', 'facile')}<div class="zlist">${zt.map((v, i) => `<div class="zrow"><i style="background:${ZONE_COL[i]}"></i><span>${ZONE_NOM[i]}</span><b>${Math.round(v / zTot * 100)}%</b><em>${dur(v) || '0'}</em></div>`).join('')}</div></div></div>` : ''}
+    <div class="statgrid">${stats.map(s => `<div class="stat"${sk(`act:${s[2]}:${a.id}`)}><b>${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join('')}</div>
+    ${zTot ? `<div class="card"${sk('zones')} style="margin-top:12px"><div class="k">Zones cardio</div><div class="zwrap">${donut(zt.map((v, i) => ({v, c: ZONE_COL[i]})), Math.round((zt[0] + zt[1]) / zTot * 100) + '%', 'facile')}<div class="zlist">${zt.map((v, i) => `<div class="zrow"><i style="background:${ZONE_COL[i]}"></i><span>${ZONE_NOM[i]}</span><b>${Math.round(v / zTot * 100)}%</b><em>${dur(v) || '0'}</em></div>`).join('')}</div></div></div>` : ''}
     ${autoHTML(a, false)}
     <div id="hrc"></div>`);
   if (a.type === 'WeightTraining') return;
@@ -675,7 +668,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '6.0';
+const APP_VERSION = '6.1';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -741,7 +734,8 @@ function settingsSheet() {
     ${k ? '<button class="btn ghost sm" data-act="forget">Effacer la clé de ce téléphone</button>' : ''}</div>
     ${claudeKeyCard()}
     <div class="card"><div class="k">Application</div>
-    <div class="vrow"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div></div>
+    <div class="vrow"><img src="icon-192.png" alt="" width="56" height="56" style="border-radius:13px"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div>
+    <div class="muted tiny" style="margin-top:10px">Logo : le Cervin, d'après une photo de William Beckwith (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrée et recolorée.</div></div>
     <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise le bouton « Coach ».</div>`);
 }
 async function saveKey() {
@@ -756,8 +750,11 @@ async function saveKey() {
 }
 
 // ---------- Feuille du bas / toast ----------
-function openSheet(html) {
-  $('#sheet')?.remove();
+// « over » garde la fenêtre du dessous : Retour y ramène (détail d'une donnée ouvert depuis une activité).
+function openSheet(html, over) {
+  const cur = $('#sheet');
+  if (over && cur && !cur.dataset.stat) { cur.id = 'sheet-under'; cur.inert = true; }
+  else { cur?.remove(); if (!over) $('#sheet-under')?.remove(); }
   const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.id = 'sheet';
   bg.innerHTML = `<div class="sheet"><div class="sheet-bar"><button class="back" data-act="back" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Retour</button><span class="grab"></span><button class="x" data-act="back" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${html}</div>`;
   bg.addEventListener('click', e => { if (e.target === bg) closeSheet(); });
@@ -767,10 +764,12 @@ function openSheet(html) {
 }
 function closeSheet() {
   const s = $('#sheet'); if (!s) return;
-  s.remove(); document.body.classList.remove('noscroll');
+  s.remove(); if (sheetUnder()) return;
+  document.body.classList.remove('noscroll');
   if (history.state?.sheet) history.back();
 }
-window.addEventListener('popstate', () => { $('#sheet')?.remove(); document.body.classList.remove('noscroll'); });
+function sheetUnder() { const u = $('#sheet-under'); if (u) { u.id = 'sheet'; u.inert = false; } return u; }
+window.addEventListener('popstate', () => { $('#sheet')?.remove(); if (sheetUnder()) return history.pushState({sheet: 1}, ''); document.body.classList.remove('noscroll'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 function toast(t) {
   const el = document.createElement('div');

@@ -101,7 +101,7 @@ function raceSheet() {
   openSheet(`<div class="hero" style="margin-top:4px"><svg class="mtn" viewBox="0 0 200 90"><path d="M0 90L45 30l25 28 35-50 40 55 25-20 30 47z" fill="#fff"/></svg>
     <div class="lab">Jour J · ${esc(dayLabel(r.date))}</div><div class="name">${esc(r.name)}</div><div class="info">${esc(r.info)}</div>
     <div class="cd" id="cd"></div></div>
-    <div class="card"><div class="k">Estimation de chrono</div>
+    <div class="card"${ok ? sk('chrono') : ''}><div class="k">Estimation de chrono</div>
     ${ok ? `<div class="bignum">${hm(est.t)}</div><div class="muted small">fourchette ${hm(est.lo)} – ${hm(est.hi)}</div>
       <p class="tiny muted">Estimation, pas une promesse : calculée sur tes ${est.n} sorties trail récentes (vitesse en « km-effort » = km + D+/100), avec un léger bonus d'effort course et une marge de fatigue. Elle s'affinera avec tes sorties longues de janvier-février.</p>`
       : `<p class="muted small">Pas encore assez de sorties trail longues (≥ 1h15 et 250 m D+) pour estimer un chrono fiable.</p>`}</div>
@@ -143,7 +143,7 @@ function painLog() {
 function alertsHTML() {
   const w = wellLast() || {}; const out = [];
   const acwr = w.ctl ? w.atl / w.ctl : null;
-  if (acwr && acwr > 1.5) out.push(['r', 'Charge en hausse très rapide', `Ta fatigue récente est ${acwr.toFixed(1)}× ta charge habituelle : risque de blessure. Garde les footings vraiment faciles cette semaine.`]);
+  if (acwr && acwr > 1.5) out.push(['r', 'Charge en hausse très rapide', `Ta fatigue récente est ${acwr.toFixed(1)}× ta charge habituelle : c'est une hausse très rapide. Garde les footings vraiment faciles cette semaine.`]);
   else if (acwr && acwr > 1.3) out.push(['o', 'Charge en hausse', 'Tu montes vite en charge : sommeil, nutrition et footings bien lents.']);
   const W = D?.wellness || []; const h7 = avg(W.slice(-3).map(x => x.hrv)), h60 = avg(W.slice(-60).map(x => x.hrv)), s = sd(W.slice(-60).map(x => x.hrv));
   if (h7 && h60 && s && h7 < h60 - 1.5 * s) out.push(['o', 'VFC basse', 'Ta VFC des 3 dernières nuits est nettement sous ta normale. Si la séance du jour est intense, fais-la plus facile ou décale-la.']);
@@ -183,12 +183,12 @@ function recapHTML(force, sOverride) {
   const nxt = workouts().filter(x => dOf(x) > w.e && dOf(x) <= addDaysStr(w.e, 7) && ['sl', 'qual', 'cote'].includes(typeOf(x)));
   return `<div class="card recap"><div class="k">📊 Bilan de la semaine · ${esc(dayLabel(w.s))} → ${esc(dayLabel(w.e))}</div>
     <div class="statgrid">
-      <div class="stat"><b>${dur(w.t) || '0'} ${arrow(w.t, p.t)}</b><span>course</span></div>
-      <div class="stat"><b>${w.km.toFixed(1).replace('.', ',')} ${arrow(w.km, p.km)}</b><span>km</span></div>
-      <div class="stat"><b>${Math.round(w.dp)} ${arrow(w.dp, p.dp)}</b><span>m D+</span></div>
-      <div class="stat"><b>${w.adh != null ? w.adh + ' %' : '—'}</b><span>plan respecté</span></div>
-      <div class="stat"><b>${w.gym}</b><span>salle</span></div>
-      <div class="stat"><b>${Math.round(w.load)} ${arrow(w.load, p.load)}</b><span>charge</span></div></div>
+      <div class="stat"${sk('wk:t:' + s)}><b>${dur(w.t) || '0'} ${arrow(w.t, p.t)}</b><span>course</span></div>
+      <div class="stat"${sk('wk:km:' + s)}><b>${w.km.toFixed(1).replace('.', ',')} ${arrow(w.km, p.km)}</b><span>km</span></div>
+      <div class="stat"${sk('wk:dp:' + s)}><b>${Math.round(w.dp)} ${arrow(w.dp, p.dp)}</b><span>m D+</span></div>
+      <div class="stat"${sk('wk:adh:' + s)}><b>${w.adh != null ? w.adh + ' %' : '—'}</b><span>plan respecté</span></div>
+      <div class="stat"${sk('wk:gym:' + s)}><b>${w.gym}</b><span>salle</span></div>
+      <div class="stat"${sk('wk:load:' + s)}><b>${Math.round(w.load)} ${arrow(w.load, p.load)}</b><span>charge</span></div></div>
     ${w.best ? `<div class="tiny" style="margin-top:10px">🏅 Séance la plus costaude : <b>${esc(w.best.name || 'sortie')}</b> (${esc(dayLabel(dOf(w.best)))}, charge ${esc(w.best.icu_training_load || '—')})</div>` : ''}
     ${note ? `<div class="reco" style="border-color:var(--brand)"><b>💬 ${esc(note.name || 'Mot du coach')}</b><span class="small">${esc(note.description || '')}</span></div>` : ''}
     ${nxt.length ? `<div class="tiny muted" style="margin-top:10px">À venir : ${nxt.map(x => esc(JOURS[parseD(dOf(x)).getDay()] + ' ' + x.name)).join(' · ')}</div>` : ''}</div>`;
@@ -221,29 +221,37 @@ function progressData() {
     ['🎯', 'Plan respecté à 90 % (4 sem.)', (adh4 || 0) >= 90], ['🏋️', '10 séances de salle', gyms >= 10],
     ['📝', '10 retours au coach', nRetours >= 10], ['🌍', '1000 km dans l\'année', totalKm >= 1000],
   ];
-  return {longest, farthest, climb, fastest, bestW, bestDp, streak, adh4, month, totalKm, totalDp, badges, ws};
+  // Avancée de chaque badge, dans le même ordre : [où tu en es, objectif, format, explication]
+  const h = v => dur(v) || '0', m = v => Math.round(v) + ' m', k = v => Math.round(v) + ' km', n = v => String(v), lg = longest?.moving_time || 0, cl = climb?.total_elevation_gain || 0;
+  const long = 'Courir (ou marcher en montée) aussi longtemps en une seule sortie. C\'est ce qui prépare le plus au temps passé debout en trail.', up = 'Cumuler autant de montée en une seule sortie, pour habituer les cuisses à monter et surtout à redescendre.';
+  const goals = [[lg, 7200, h, long], [lg, 10800, h, long], [cl, 500, m, up], [cl, 1000, m, up],
+    [bestW?.t || 0, 18000, h, 'Additionner 5 heures de course dans une même semaine, réparties sur plusieurs sorties.'], [bestDp?.dp || 0, 1500, m, 'Monter 1500 m en une semaine, soit plus que le dénivelé du Trail des Glanum.'],
+    [month, 100, k, 'Courir 100 km sur 30 jours glissants.'], [streak, 4, n, 'Faire au moins 3 sorties course par semaine pendant 4 semaines de suite.'],
+    [adh4 || 0, 90, v => v + ' %', 'Faire 9 séances prévues sur 10 pendant 4 semaines, le bon jour.'], [gyms, 10, n, 'Faire 10 séances de musculation sur les 12 derniers mois.'],
+    [nRetours, 10, n, 'Envoyer 10 retours de séance. C\'est ce qui permet au coach d\'adapter ton plan.'], [totalKm, 1000, k, 'Courir 1000 km sur les 12 derniers mois.']];
+  return {longest, farthest, climb, fastest, bestW, bestDp, streak, adh4, month, totalKm, totalDp, badges, goals, ws};
 }
 function vProgres() {
   const P = progressData();
   const cur = P.ws[P.ws.length - 1], prev = P.ws[P.ws.length - 2];
-  const cmp = (lab, a, b, fmt) => { const pct = b ? Math.round((a - b) / b * 100) : null; const mx = Math.max(a, b, 1); return `<div class="cmp"><div class="cmp-h"><span>${lab}</span><b>${fmt(a)}</b>${pct != null ? `<em class="${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}">${pct > 0 ? '+' : ''}${pct} %</em>` : ''}</div><div class="cmp-b"><i style="width:${a / mx * 100}%"></i></div><div class="cmp-b prev"><i style="width:${b / mx * 100}%"></i></div></div>`; };
+  const cmp = (key, lab, a, b, fmt) => { const pct = b ? Math.round((a - b) / b * 100) : null; const mx = Math.max(a, b, 1); return `<div class="cmp"${sk(`wk:${key}:${cur.s}`)}><div class="cmp-h"><span>${lab}</span><b>${fmt(a)}</b>${pct != null ? `<em class="${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}">${pct > 0 ? '+' : ''}${pct} %</em>` : ''}</div><div class="cmp-b"><i style="width:${a / mx * 100}%"></i></div><div class="cmp-b prev"><i style="width:${b / mx * 100}%"></i></div></div>`; };
   const earned = P.badges.filter(b => b[2]).length;
   let h = `<div class="card"><div class="k">Cette semaine vs la précédente</div>
-    ${cmp('Course', cur.t, prev.t, v => dur(v) || '0')}${cmp('Distance', cur.km, prev.km, v => v.toFixed(1).replace('.', ',') + ' km')}${cmp('D+', cur.dp, prev.dp, v => Math.round(v) + ' m')}${cmp('Charge', cur.load, prev.load, v => Math.round(v))}
+    ${cmp('t', 'Course', cur.t, prev.t, v => dur(v) || '0')}${cmp('km', 'Distance', cur.km, prev.km, v => v.toFixed(1).replace('.', ',') + ' km')}${cmp('dp', 'D+', cur.dp, prev.dp, v => Math.round(v) + ' m')}${cmp('load', 'Charge', cur.load, prev.load, v => Math.round(v))}
     <div class="legend"><span><i style="background:var(--brand)"></i>Cette semaine</span><span><i style="background:var(--line)"></i>Semaine dernière</span></div></div>`;
-  h += `<div class="grid2"><div class="card tile" style="text-align:center"><div class="k" style="justify-content:center">Série en cours</div><div class="bignum">🔥 ${P.streak}</div><div class="tiny muted">semaine${P.streak > 1 ? 's' : ''} d'affilée à 3 sorties ou plus</div></div>
-    <div class="card tile" style="text-align:center"><div class="k" style="justify-content:center">Plan respecté</div>${ring((P.adh4 || 0) / 100, 'var(--t-sl)', P.adh4 != null ? P.adh4 + '%' : '—', '4 sem.', 96)}</div></div>`;
+  h += `<div class="grid2"><div class="card tile"${sk('streak')} style="text-align:center"><div class="k" style="justify-content:center">Série en cours</div><div class="bignum">🔥 ${P.streak}</div><div class="tiny muted">semaine${P.streak > 1 ? 's' : ''} d'affilée à 3 sorties ou plus</div></div>
+    <div class="card tile"${sk('adh4')} style="text-align:center"><div class="k" style="justify-content:center">Plan respecté</div>${ring((P.adh4 || 0) / 100, 'var(--t-sl)', P.adh4 != null ? P.adh4 + '%' : '—', '4 sem.', 96)}</div></div>`;
   const rec = [
     ['⏱', 'Plus longue sortie', P.longest && dur(P.longest.moving_time), P.longest],
     ['📏', 'Plus longue distance', P.farthest && km(P.farthest.distance), P.farthest],
     ['⛰', 'Plus de D+ en une sortie', P.climb && Math.round(P.climb.total_elevation_gain) + ' m', P.climb],
     ['⚡', 'Meilleure allure ≥ 10 km (plat)', P.fastest && `${Math.floor(P.fastest.p / 60)}:${pad(Math.round(P.fastest.p % 60))}/km`, P.fastest?.a],
-    ['📈', 'Plus grosse semaine', P.bestW && dur(P.bestW.t), null, P.bestW && 'sem. du ' + dayLabel(P.bestW.s)],
-    ['🗻', 'Plus de D+ en une semaine', P.bestDp && Math.round(P.bestDp.dp) + ' m', null, P.bestDp && 'sem. du ' + dayLabel(P.bestDp.s)],
+    ['📈', 'Plus grosse semaine', P.bestW && dur(P.bestW.t), null, P.bestW && 'sem. du ' + dayLabel(P.bestW.s), P.bestW && 'wk:t:' + P.bestW.s],
+    ['🗻', 'Plus de D+ en une semaine', P.bestDp && Math.round(P.bestDp.dp) + ' m', null, P.bestDp && 'sem. du ' + dayLabel(P.bestDp.s), P.bestDp && 'wk:dp:' + P.bestDp.s],
   ].filter(r => r[2]);
-  h += `<div class="card"><div class="k">Records · 12 derniers mois</div>${rec.map(r => `<div class="act" ${r[3] ? `data-act="${esc(r[3].id)}"` : ''}><div class="rec-ic">${r[0]}</div><div style="flex:1;min-width:0"><div class="m">${esc(r[1])}</div><div class="t">${esc(r[2])}</div></div><div class="m" style="text-align:right">${esc(r[3] ? dayLabel(dOf(r[3])) : r[4] || '')}</div></div>`).join('')}
+  h += `<div class="card"><div class="k">Records · 12 derniers mois</div>${rec.map(r => `<div class="act" ${r[3] ? `data-act="${esc(r[3].id)}" role="button" tabindex="0"` : sk(r[5])}><div class="rec-ic">${r[0]}</div><div style="flex:1;min-width:0"><div class="m">${esc(r[1])}</div><div class="t">${esc(r[2])}</div></div><div class="m" style="text-align:right">${esc(r[3] ? dayLabel(dOf(r[3])) : r[4] || '')}</div></div>`).join('')}
     <div class="tiny muted" style="margin-top:8px">Sur l'année : ${Math.round(P.totalKm)} km et ${Math.round(P.totalDp).toLocaleString('fr-FR')} m D+.</div></div>`;
-  h += `<div class="card"><div class="k">Badges<span class="sp"></span>${earned}/${P.badges.length}</div><div class="badges">${P.badges.map(b => `<div class="badge ${b[2] ? 'on' : ''}"><span>${b[0]}</span><b>${esc(b[1])}</b></div>`).join('')}</div></div>`;
+  h += `<div class="card"><div class="k">Badges<span class="sp"></span>${earned}/${P.badges.length}</div><div class="badges">${P.badges.map((b, i) => `<div class="badge ${b[2] ? 'on' : ''}"${sk('badge:' + i)}><span>${b[0]}</span><b>${esc(b[1])}</b></div>`).join('')}</div></div>`;
   // Douleurs
   const pl = painLog().filter(x => daysBetween(x.date, today()) <= 45);
   h += `<div class="card"><div class="k">Suivi des douleurs · 45 jours</div>${pl.length ? pl.map(x => `<div class="act" style="cursor:default"><div class="rec-ic" style="background:${x.niveau === 'Forte' ? 'color-mix(in srgb,var(--t-qual) 18%,transparent)' : 'color-mix(in srgb,var(--z3) 20%,transparent)'}">${x.niveau === 'Forte' ? '🔴' : '🟠'}</div><div style="flex:1"><div class="t" style="text-transform:capitalize">${esc(x.zone)}</div><div class="m">${esc(dayLabel(x.date))} · ${esc(x.seance)}</div></div><span class="pill" style="margin:0">${esc(x.niveau)}</span></div>`).join('') : '<div class="muted small">Aucune douleur signalée 👍 Signale-les dans tes retours de séance, je les suis ici.</div>'}</div>`;
@@ -252,7 +260,7 @@ function vProgres() {
 }
 
 // ---------- Chaussures ----------
-let GEAR = null;
+let GEAR = null, SHOES = [];
 async function loadGear() { if (GEAR !== null) return; GEAR = []; try { const g = await api('/athlete/0/gear'); GEAR = (g || []).filter(x => /shoe/i.test(x.type || '') && !x.retired); render(); } catch (e) { GEAR = []; } }
 function shoesHTML() {
   loadGear();
@@ -262,8 +270,9 @@ function shoesHTML() {
     ...(GEAR || []).map(g => ({nom: g.name, km: (g.distance || 0) / 1000, src: 'Intervals'})),
     ...local.map((s, i) => ({nom: s.nom, km: (+s.base || 0) + runs.filter(a => dOf(a) >= s.start && (!s.end || dOf(a) <= s.end)).reduce((t, a) => t + (a.distance || 0), 0) / 1000, i, src: 'app', start: s.start})),
   ];
+  SHOES = list;
   return `<div class="card"><div class="k">👟 Chaussures</div>
-    ${list.length ? list.map(s => { const pct = Math.min(1, s.km / 800); const col = s.km >= 700 ? 'var(--t-qual)' : s.km >= 550 ? 'var(--z3)' : 'var(--t-sl)'; return `<div class="shoe"><div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">${esc(s.nom)}</b><span class="small"><b>${Math.round(s.km)}</b> / 800 km</span>${s.src === 'app' ? `<button class="x" data-x="delshoe" data-i="${s.i}">✕</button>` : ''}</div><div class="prog"><i style="width:${pct * 100}%;background:${col}"></i></div><div class="tiny muted">${s.km >= 700 ? '⚠️ Usure avancée : prévois une nouvelle paire et alterne.' : s.km >= 550 ? 'Bientôt à remplacer : commence à en roder une nouvelle.' : 'En forme.'}${s.start ? ' · depuis le ' + esc(dayLabel(s.start)) : ''}</div></div>`; }).join('') : '<div class="muted small">Ajoute ta paire actuelle : l\'app additionne tes km de course depuis la date de début.</div>'}
+    ${list.length ? list.map(s => { const pct = Math.min(1, s.km / 800); const col = s.km >= 700 ? 'var(--t-qual)' : s.km >= 550 ? 'var(--z3)' : 'var(--t-sl)'; return `<div class="shoe"${sk('shoe:' + list.indexOf(s))}><div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">${esc(s.nom)}</b><span class="small"><b>${Math.round(s.km)}</b> / 800 km</span>${s.src === 'app' ? `<button class="x" data-x="delshoe" data-i="${s.i}">✕</button>` : ''}</div><div class="prog"><i style="width:${pct * 100}%;background:${col}"></i></div><div class="tiny muted">${s.km >= 700 ? '⚠️ Usure avancée : prévois une nouvelle paire et alterne.' : s.km >= 550 ? 'Bientôt à remplacer : commence à en roder une nouvelle.' : 'En forme.'}${s.start ? ' · depuis le ' + esc(dayLabel(s.start)) : ''}</div></div>`; }).join('') : '<div class="muted small">Ajoute ta paire actuelle : l\'app additionne tes km de course depuis la date de début.</div>'}
     <div class="row" style="margin-top:10px"><input type="text" id="shN" placeholder="Modèle"><input type="text" id="shK" placeholder="km déjà faits" inputmode="numeric" style="max-width:120px"></div>
     <button class="btn ghost sm" data-x="addshoe">Ajouter une paire (à partir d'aujourd'hui)</button></div>`;
 }
@@ -273,6 +282,7 @@ function extraAction(el) {
   const x = el.dataset.x;
   if (/^chat/.test(x)) return chatAction(el);
   if (/^gpx/.test(x)) return gpxAction(el);
+  if (/^stat/.test(x)) return statAction(el);
   if (x === 'race') return raceSheet();
   if (x === 'recap') return openSheet(recapHTML(true, el.dataset.s));
   if (x === 'addcp') {
