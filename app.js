@@ -297,6 +297,7 @@ function sessionCard(e, {label = '', full = true, date = dOf(e)} = {}) {
     <div class="sess-head"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="h2">${esc(e.name)}</div>${pills(e)}</div></div>
     ${body}
     ${typeOf(e) !== 'salle' && date >= today() && daysBetween(today(), date) <= 6 ? meteoHTML(date, e) : ''}${fuelHTML(e, date)}
+    ${routeForHTML(e, date)}
     ${src ? `<div class="src">${icon('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5')}<div><b>Source :</b> ${esc(src.source)}<br><span class="muted">${esc(src.objectif)}</span></div></div>` : ''}
     ${e.id && e.category === 'WORKOUT' && date >= today() ? `<button class="btn ghost sm" data-x="chat-ev" data-id="${esc(e.id)}">Changer cette séance avec le coach</button>` : ''}
   </div>`;
@@ -751,7 +752,7 @@ function svgTrace(pts) {
   const d = pts.filter((_, i) => i % step === 0).map((p, i) => `${i ? 'L' : 'M'}${(10 + (p[1] - mnO) * k * s).toFixed(1)},${(10 + (mxA - p[0]) * s).toFixed(1)}`).join('');
   return `<svg viewBox="0 0 ${20 + w * s} ${20 + h * s}" style="width:100%;height:100%"><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
-function drawMap(pts) {
+function drawMap(pts, wpts = []) {
   const el = $('#map');
   const fallback = () => { el.innerHTML = svgTrace(pts); };
   const go = () => {
@@ -762,6 +763,7 @@ function drawMap(pts) {
       const line = L.polyline(pts, {color: '#ea580c', weight: 4}).addTo(map);
       L.circleMarker(pts[0], {radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2}).addTo(map);
       L.circleMarker(pts[pts.length - 1], {radius: 6, color: '#fff', fillColor: '#dc2626', fillOpacity: 1, weight: 2}).addTo(map);
+      wpts.forEach(w => L.circleMarker([w[0], w[1]], {radius: 5, color: '#fff', fillColor: '#2563eb', fillOpacity: 1, weight: 2}).bindTooltip(esc(w[2])).addTo(map));
       map.fitBounds(line.getBounds(), {padding: [16, 16]});
     } catch (e) { fallback(); }
   };
@@ -784,7 +786,7 @@ function vSeances() {
   const types = ['Tout', ...new Set(all.map(b => b.type))];
   const col = t => ({'Côtes': TYPES.cote.color, 'VMA': TYPES.qual.color, 'Seuil': TYPES.qual.color, 'Fartlek': TYPES.qual.color, 'Sortie longue': TYPES.sl.color, 'Descente': TYPES.cote.color, 'Endurance': TYPES.ef.color, 'Affûtage': TYPES.race.color, 'Salle': TYPES.salle.color}[t] || 'var(--muted)');
   const list = all.filter(b => libFilter === 'Tout' || b.type === libFilter);
-  return `<div class="card"><div class="k">D'où viennent tes séances</div>
+  return `${routesCardHTML()}<div class="card"><div class="k">D'où viennent tes séances</div>
     <p style="margin:0 0 8px">Le plan est écrit dans <b>Intervals.icu</b> par ton coach, jusqu'au jour de la course. Chaque séance s'appuie sur cette banque de séances reconnues, avec leur source. Les allures et zones viennent de <b>ton test 30'</b> et de tes sorties Garmin.</p>
     ${(window.PRINCIPES || []).map(p => `<div class="kv"><b>${esc(p[0])}</b>${esc(p[1])}</div>`).join('')}</div>
     <div class="chips">${types.map(t => `<button class="chip ${t === libFilter ? 'on' : ''}" data-lib="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -793,7 +795,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.7';
+const APP_VERSION = '5.8';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
