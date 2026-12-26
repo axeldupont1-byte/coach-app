@@ -1,6 +1,6 @@
 'use strict';
 /* Parcours GPX : lecture du fichier sur le téléphone, nettoyage, adaptation d'une séance
-   dans Intervals.icu, et partage du tracé vers Garmin Connect.
+   dans Intervals.icu, et chemin vers la montre Garmin.
    Le fichier n'est envoyé nulle part, sauf quand l'utilisateur le partage lui-même. */
 
 const RT_STEP = 10;        // mètres entre deux points du profil d'altitude
@@ -52,7 +52,9 @@ function parseGPX(text, fileName) {
   const meta = tags(doc, 'metadata')[0];
   const name = (child(best.el, 'name') || (meta && child(meta, 'name')) || fileName.replace(/\.(gpx|xml)$/i, '')).replace(/[-_ ]\d{6,}$/, '').replace(/\s+/g, ' ').slice(0, 60) || 'Parcours';
   const wpts = tags(doc, 'wpt').map(w => ({p: point(w), n: child(w, 'name').slice(0, 60)})).filter(w => w.p && w.n).slice(0, 40).map(w => [+w.p[0].toFixed(5), +w.p[1].toFixed(5), w.n]);
-  return {name, wpts, pts: best.pts, autres: cands.length - 1};
+  // Openrunner met le numéro du parcours à la fin du nom : on garde le lien vers sa page.
+  const or = /openrunner/i.test(doc.documentElement.getAttribute('creator') || '') && /-(\d{6,})$/.exec(child(best.el, 'name'));
+  return {name, wpts, pts: best.pts, autres: cands.length - 1, or: or ? or[1] : null};
 }
 
 // ---------- Profil, D+ et montées ----------
@@ -226,7 +228,7 @@ const routeRow = (r, ev) => `<div class="act" data-x="gpx-open" data-id="${esc(r
 function routesCardHTML() {
   const l = routes();
   return `<div class="card" id="gpxDrop"><div class="k">${icon(ROUTE_ICON)} Mes parcours GPX</div>
-    ${l.length ? l.map(r => routeRow(r)).join('') : '<div class="muted small">Dépose un GPX : je calcule la distance, le D+ et les montées, j\'adapte ta séance, et tu l\'envoies sur ta montre.</div>'}
+    ${l.length ? l.map(r => routeRow(r)).join('') : '<div class="muted small">Dépose un GPX : je calcule la distance, le D+ et les montées, j\'adapte ta séance, et je te guide pour l\'avoir sur ta montre.</div>'}
     <button class="btn" data-x="gpx-add">Déposer un GPX</button></div>`;
 }
 // Bas des cartes de séance
@@ -251,9 +253,10 @@ async function addFile(f, evId) {
   try {
     if (f.size > 25e6) throw new Error('Fichier trop lourd (25 Mo au plus).');
     const g = parseGPX(await f.text(), f.name), s = routeStats(g.pts);
-    const r = {id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: today(), name: g.name, wpts: g.wpts, pts: lighten(g.pts), ...s};
+    const r = {id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: today(), name: g.name, wpts: g.wpts, or: g.or, pts: lighten(g.pts), ...s};
     const same = routes().find(x => x.m === r.m && x.dp === r.dp && x.pts[0][0] === r.pts[0][0] && x.pts[0][1] === r.pts[0][1]);
     if (!same) saveRoutes([r, ...routes()]);
+    else if (g.or && !same.or) saveRoutes(routes().map(x => x.id === same.id ? {...x, or: g.or} : x));
     haptic(); render(); routeSheet((same || r).id, evId);
     if (g.autres) toast(`Ce fichier contient ${g.autres + 1} tracés : j'ai pris le plus long.`);
   } catch (e) { toast(e.message); }
@@ -262,6 +265,22 @@ function bestEvent(r) {
   const est = routeTime(r), l = nextRuns(), linked = l.find(e => routeFor(e)?.id === r.id);
   if (linked || !est) return linked || l[0];
   return l.filter(souple).sort((a, b) => Math.abs(planSec(a) - est.sec) - Math.abs(planSec(b) - est.sec))[0] || l[0];
+}
+// Garmin réserve l'envoi direct de tracés aux entreprises agréées : on passe par Openrunner, relié à Garmin,
+// ou par le site Garmin Connect sur ordinateur.
+function garminHTML(r) {
+  const link = (u, t, c) => `<a class="btn ${c}" href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  return `<div class="card"><div class="k">Sur ta montre Garmin</div>
+      <div class="small">La séance arrive toute seule. Le tracé passe par Openrunner, relié à Garmin :</div>
+      ${r.or ? link(`https://www.openrunner.com/route-details/${encodeURIComponent(r.or)}`, 'Ouvrir dans Openrunner', '')
+        : `${link('https://www.openrunner.com/', 'Ouvrir Openrunner', '')}<button class="btn ghost sm" data-x="gpx-share">Récupérer le fichier GPX</button>`}
+      <ol class="small rt-ol"><li>Une seule fois : Profil, « Applications et appareils », puis connecte <b>Garmin Connect</b>.</li>
+        ${r.or ? '' : '<li>Nouveau parcours, « Importer une trace GPX », et choisis le fichier.</li>'}
+        <li>Sur le parcours, touche l'icône de <b>montre</b>, puis « Envoyer vers Garmin Connect ».</li><li>Synchronise ta montre.</li></ol>
+      <details class="small"><summary>Sur ordinateur, sans Openrunner ›</summary>
+        <button class="btn ghost sm" data-x="gpx-share">Récupérer le fichier GPX</button>${link('https://connect.garmin.com/modern/courses', 'Ouvrir Garmin Connect', 'ghost sm')}
+        <p>Connecte-toi, puis <b>Importer</b>, choisis le fichier et enregistre. Touche ensuite <b>Envoyer vers l'appareil</b> et synchronise ta montre.</p></details>
+      <details class="small"><summary>Le jour J, sur la montre ›</summary><p>Ouvre l'activité et choisis ta séance. Maintiens <b>UP</b>, puis Navigation, Parcours, ton parcours. Appuie sur <b>START</b>.</p></details></div>`;
 }
 function routeSheet(id, evId) {
   const r = routeById(id); if (!r) return;
@@ -277,11 +296,7 @@ function routeSheet(id, evId) {
       : `<div class="small">Ce GPX ne contient pas l'altitude.</div><button class="btn ghost sm" data-x="gpx-ele">Calculer le D+ (envoie le tracé à Open-Meteo)</button>`}
       <div class="tiny muted" style="margin-top:8px">${est ? `Temps estimé d'après ${est.n} de tes sorties récentes. ` : ''}${r.boucle ? 'Boucle.' : 'Départ et arrivée différents.'}</div></div>
     <div class="card" id="rtAdapt"></div>
-    <div class="card"><div class="k">Sur ta montre Garmin</div>
-      <div class="small">La séance arrive toute seule. Le tracé, lui, passe par l'app Garmin Connect :</div>
-      <button class="btn" data-x="gpx-share">Envoyer le tracé à Garmin</button>
-      <ol class="small rt-ol"><li>Choisis <b>Connect</b> dans la liste (sinon « Autres »).</li><li>Type : course à pied ou trail, puis <b>Enregistrer</b>.</li><li>Touche <b>Envoyer vers l'appareil</b>, ta montre, et synchronise.</li></ol>
-      <details class="small"><summary>Le jour J, sur la montre ›</summary><p>Ouvre l'activité et choisis ta séance. Maintiens <b>UP</b>, puis Navigation, Parcours, ton parcours. Appuie sur <b>START</b>.</p></details></div>
+    ${garminHTML(r)}
     <button class="btn ghost sm" data-x="gpx-del">Supprimer ce parcours</button>`);
   drawMap(r.pts, r.wpts);
   adaptRender();
@@ -366,7 +381,7 @@ async function rtElevation() {
   } catch (e) { toast(e.message || "Relief indisponible pour l'instant. Réessaie plus tard."); }
 }
 
-// ---------- Partage vers Garmin Connect ----------
+// ---------- Fichier GPX ----------
 function gpxFile(r) {
   const pts = r.pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] != null ? `<ele>${p[2]}</ele>` : ''}</trkpt>`).join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Coach" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(r.name)}</name></metadata>\n<trk><name>${esc(r.name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>\n`;
@@ -376,13 +391,13 @@ function gpxFile(r) {
 async function shareRoute() {
   const r = routeById(RT?.id); if (!r) return;
   const f = gpxFile(r);
-  if (navigator.canShare?.({files: [f]})) {
+  if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({files: [f]})) { // « Enregistrer dans Fichiers »
     try { return await navigator.share({files: [f]}); }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast('Fichier téléchargé : ouvre-le, puis partage-le vers Connect.');
+  toast('Fichier GPX téléchargé ✓');
 }
 
 // ---------- Actions ----------

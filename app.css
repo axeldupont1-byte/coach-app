@@ -382,3 +382,5 @@ body.noscroll{overflow:hidden}
 .rt-ol{padding-left:20px;margin:12px 0}
 .rt-ol li{margin:4px 0}
 .rt-link .act{padding-bottom:0;margin-top:12px}
+a.btn{text-decoration:none}
+#rtAdapt~.card details{margin-top:10px}
