@@ -708,7 +708,7 @@ async function forceUpdate() {
 function splashPeaks() {
   if (!D) return [];
   const w = somWeeks().filter(x => x.off >= 0 && x.dp);
-  return w[w.length - 1]?.race ? (w.length > 6 ? [w[0], ...w.slice(-5)] : w).map(x => ({m: x.dp})) : [];
+  return w[w.length - 1]?.race ? (w.length > 4 ? [w[0], ...w.slice(-3)] : w).map(x => ({m: x.dp})) : [];
 }
 function splash() {
   if (sessionStorage.getItem('splashed')) return;

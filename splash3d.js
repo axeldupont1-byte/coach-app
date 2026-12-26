@@ -3,7 +3,7 @@
 // jusqu'à celui de la course, pendant que le soleil gagne les Alpilles. Canvas 2D, sans dépendance.
 // peaks : [{m: mètres de montée}], le dernier est la course. still : une seule image, sans mouvement.
 function splash3d(host, onEnd, {peaks = [], still = false} = {}) {
-  const DUR = still ? 1500 : 5000;
+  const DUR = still ? 1300 : 3400;
   const cv = document.createElement('canvas'); cv.className = 'sp-cv'; host.prepend(cv);
   const ctx = cv.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -16,9 +16,9 @@ function splash3d(host, onEnd, {peaks = [], still = false} = {}) {
   document.fonts?.load?.('600 20px "Barlow Condensed"'); document.fonts?.load?.('800 20px "Barlow Condensed"');
 
   // ---------- La crête : un sommet par grosse sortie ----------
-  const P = peaks.length > 1 ? peaks : [550, 400, 700, 900, 1000, 1300].map(m => ({m}));
-  const step = wide ? Math.min(W * .3, 460) : W * .66, top = Math.max(...P.map(p => p.m), 600);
-  const BASE = H * (wide ? .86 : .82), sc = H * (wide ? .42 : .38) / top, X0 = W * .5;
+  const P = peaks.length > 1 ? peaks : [550, 700, 1000, 1300].map(m => ({m}));
+  const step = wide ? Math.min(W * .38, 620) : W * .86, top = Math.max(...P.map(p => p.m), 600);
+  const BASE = H * (wide ? .86 : .82), sc = H * (wide ? .4 : .34) / top, X0 = W * .5;
   const xs = P.map((_, i) => X0 + i * step), hs = P.map(p => Math.max(p.m, 120) * sc);
   const half = hs.map(h => step * .5 + h * .42), SUMX = xs[xs.length - 1], WW = SUMX + W;
   const smoothY = x => {
@@ -41,7 +41,7 @@ function splash3d(host, onEnd, {peaks = [], still = false} = {}) {
   });
   // sapins en silhouette, dans les creux
   const trees = (y, gap, lo, h0) => { const l = []; for (let x = -W; x < WW + W; x += gap * (.35 + rnd() * 1.3)) if (y(x) > lo) l.push([x, h0 * (.55 + rnd() * .9)]); return l; };
-  const tA = trees(groundY, wide ? 26 : 20, BASE - H * .075, H * .04), tB = trees(backY, wide ? 15 : 11, 0, H * .026);
+  const tA = trees(groundY, wide ? 38 : 28, BASE - H * .075, H * .062), tB = trees(backY, wide ? 22 : 16, 0, H * .04);
   const fir = (x, y, h) => {
     ctx.moveTo(x, y - h); for (let k = 1; k <= 4; k++) { ctx.lineTo(x + h * .062 * k, y - h * (1 - k * .24)); ctx.lineTo(x + h * .03 * k, y - h * (1.02 - k * .24)); }
     ctx.lineTo(x + h * .03, y + 4); ctx.lineTo(x - h * .03, y + 4);
@@ -109,8 +109,8 @@ function splash3d(host, onEnd, {peaks = [], still = false} = {}) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const g = ctx.createLinearGradient(0, 0, 0, H * .6); g.addColorStop(0, '#3e504c'); g.addColorStop(1, '#8b8f80'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     if (imgAt) {
-      const s = Math.max(W * 1.12 / img.width, skyH / img.height), iw = img.width * s, ih = img.height * s;
-      ctx.drawImage(img, -(iw - W) * (.35 + .5 * k), -(ih - skyH) * .3 - camY * .15, iw, ih);
+      const s = Math.max(W * 1.12 / img.width, skyH / img.height) * 1.22, iw = img.width * s, ih = img.height * s;
+      ctx.drawImage(img, -(iw - W) * (.35 + .5 * k), -(ih - skyH) * .42 - camY * .15, iw, ih);
     }
     // la nuit se lève
     ctx.fillStyle = `rgba(13,21,16,${.86 * (1 - e)})`; ctx.fillRect(0, 0, W, H);
@@ -124,10 +124,10 @@ function splash3d(host, onEnd, {peaks = [], still = false} = {}) {
       ctx.fillStyle = '#2b352d'; ctx.fill(); if (on) { ctx.globalAlpha = on; ctx.fillStyle = '#a85218'; ctx.fill(); ctx.globalAlpha = 1; }
     });
     // trace laissée derrière lui
-    ctx.strokeStyle = ORANGE; ctx.lineWidth = wide ? 4 : 3; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); let first = true;
+    ctx.strokeStyle = ORANGE; ctx.lineWidth = wide ? 6 : 4.5; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); let first = true;
     for (const q of samp) { if (q[0] > r.x) break; if (q[0] < camX - 10) continue; first ? ctx.moveTo(q[0], q[1]) : ctx.lineTo(q[0], q[1]); first = false; } ctx.lineTo(r.x, r.y); ctx.stroke();
-    const rs = wide ? 1.35 : 1;
-    runner(r.x, r.y - 1, (r.x - START) / (wide ? 20 : 15), rs, r.slope, stop);
+    const rs = wide ? 2.2 : 1.75;
+    runner(r.x, r.y - 1, (r.x - START) / (wide ? 30 : 24), rs, r.slope, stop);
     ctx.textAlign = 'center';
     P.forEach((p, i) => {
       const last = i === xs.length - 1, d = Math.abs(r.x - xs[i]) / step, y = groundY(xs[i]);
