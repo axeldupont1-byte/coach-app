@@ -111,18 +111,14 @@ nav button.on{background:var(--brand);color:var(--on)}
 @media (min-width:900px){.som-title h2{margin-bottom:4px}.som-body>.btn.sm{margin-right:10px}}
 
 /* intro */
-.splash{background:#131f15;color:var(--ink);transition:opacity .7s ease}
-.splash.out{transform:none}
-.sp-in{text-align:left;left:20px;right:20px;top:calc(env(safe-area-inset-top) + 60px);animation:spUp .7s cubic-bezier(.2,.8,.2,1) .15s both;text-shadow:0 1px 16px rgba(19,31,21,.55)}
-.sp-k{font-family:var(--mono);font-weight:500;font-size:14px;letter-spacing:.02em}
-.sp-t{font-family:var(--disp);font-weight:800;font-size:clamp(84px,25vw,120px);line-height:.88;letter-spacing:-.025em;margin:6px 0 .2em;text-shadow:inherit}
-.sp-j{font-size:18px;font-weight:500;opacity:1;margin:0}
-.sp-skip{font-family:var(--mono);font-weight:500;font-size:13px;color:var(--muted);opacity:1}
-@keyframes spUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-@media (min-width:900px){
-  .sp-in{left:max(48px,calc(50% - 632px));top:116px}
-  .sp-k{font-size:16px}.sp-t{font-size:clamp(150px,15vw,230px);line-height:.84;margin:10px 0 .24em}.sp-j{font-size:23px}
-}
+.splash{position:fixed;inset:0;z-index:100;overflow:hidden;background:var(--brand);color:#141614;container-type:size;cursor:pointer;animation:pente .34s cubic-bezier(.7,0,.2,1) .78s both}
+.sp-mot{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;font:800 min(43cqw,88cqh)/.85 var(--disp);letter-spacing:-.02em}
+.sp-mot span{display:block;overflow:hidden;padding:.02em 0 .04em}
+.sp-mot b{display:block;font-weight:800;animation:mo .34s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*45ms)}
+@media (orientation:portrait){.sp-mot{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;margin:-50cqw 0 0 -50cqh;transform:rotate(90deg);font-size:min(43cqh,120cqw)}}
+@keyframes mo{from{transform:translateY(105%)}}
+@keyframes pente{from{clip-path:polygon(0 0,100% 0,100% 125%,0 100%)}to{clip-path:polygon(0 0,100% 0,100% 0,0 -25%)}}
+@media (prefers-reduced-motion:reduce){.splash,.sp-mot b{animation:none!important}}
 
 /* une donnée s'ouvre au toucher */
 [data-x=stat]{cursor:pointer;-webkit-tap-highlight-color:transparent}

@@ -352,7 +352,7 @@ async function sendRetour() {
       try { await api(`/activity/${act.id}`, {method: 'PUT', body: JSON.stringify({icu_rpe: R.rpe, feel: 6 - R.forme})}); extra = ' RPE ajouté à ton activité.'; } catch (e) {}
     }
     const hist = LS.get('retours', []); hist.unshift({date: R.date, seance: R.seance, rpe: R.rpe, fait: R.fait}); LS.set('retours', hist.slice(0, 30));
-    R = null; closeSheet(); render(); toast(`Retour envoyé au coach ✓${extra}`);
+    R = null; closeSheet(); render(); SON.play('sent'); toast(`Retour envoyé au coach ✓${extra}`);
   } catch (e) {
     b.disabled = false; b.textContent = 'Envoyer au coach';
     m.innerHTML = `<div class="msg err">${esc(e.message)} Ton texte est conservé, réessaie.</div>`;
@@ -668,7 +668,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '6.1';
+const APP_VERSION = '6.2';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -697,29 +697,18 @@ async function forceUpdate() {
   } catch (e) {}
   location.replace(location.pathname + '?t=' + Date.now());
 }
-// Les sommets de l'intro : la semaine en cours, puis les dernières grosses sorties jusqu'à la course.
-function splashPeaks() {
-  if (!D) return [];
-  const w = somWeeks().filter(x => x.off >= 0 && x.dp);
-  return w[w.length - 1]?.race ? (w.length > 4 ? [w[0], ...w.slice(-3)] : w).map(x => ({m: x.dp})) : [];
-}
-function splash() {
-  if (sessionStorage.getItem('splashed')) return;
+// Intro « Mot » : COACH en grand, lettre par lettre, puis l'écran se découpe en biais sur l'app.
+function splash(replay) {
+  if (!replay && sessionStorage.getItem('splashed')) return;
   sessionStorage.setItem('splashed', '1');
-  const r = race(); const n = r ? daysBetween(today(), r.date) : null;
+  document.querySelector('.splash')?.remove();
   const s = document.createElement('div'); s.className = 'splash';
-  const big = n == null || n < 0 ? 'Coach' : n === 0 ? 'Jour J' : `${n} jour${n > 1 ? 's' : ''}`;
-  s.innerHTML = `<div class="sp-in">${big === 'Coach' ? '' : '<div class="sp-k">Coach</div>'}<div class="sp-t">${big}</div>${big === 'Coach' ? '' : `<div class="sp-j">${n ? (/^trail\b/i.test(r.name) ? 'avant le ' : 'avant ') : ''}${esc(shortName(r.name))}, ${dayMonth(r.date)}</div>`}</div>
-  <div class="sp-skip">Touche pour passer</div>`;
+  s.innerHTML = `<div class="sp-mot" aria-label="Coach">${[...'COACH'].map((c, i) => `<span style="--i:${i}" aria-hidden="true"><b>${c}</b></span>`).join('')}</div>`;
   document.body.appendChild(s);
-  // Barre d'état de la couleur du ciel pendant l'animation, puis couleur de la page
-  let done = false, stop = null;
-  const end = () => { if (done) return; done = true; stop && stop(); s.classList.add('out'); setTimeout(() => s.remove(), 650); };
+  const end = () => s.remove();
   s.addEventListener('click', end);
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  try { stop = splash3d(s, end, {peaks: splashPeaks(), still: reduce}); }
-  catch (e) { setTimeout(end, 800); }
-  setTimeout(end, 7000); // garde-fou
+  setTimeout(end, 1150);
+  SON.intro();
 }
 
 // ---------- Réglages ----------
@@ -733,6 +722,9 @@ function settingsSheet() {
     <button class="btn" data-act="savekey">Enregistrer et tester</button><div id="kmsg"></div>
     ${k ? '<button class="btn ghost sm" data-act="forget">Effacer la clé de ce téléphone</button>' : ''}</div>
     ${claudeKeyCard()}
+    <div class="card"><div class="k">Sons</div>
+    <div class="vrow"><div><b id="sonLab">${SON.on() ? 'Activés' : 'Coupés'}</b><div class="muted small">Sur iPhone, rien ne sort en mode silencieux ni à l'ouverture avant ton premier toucher.</div></div><button class="btn sm" data-act="son" id="sonBtn">${SON.on() ? 'Couper' : 'Activer'}</button></div>
+    <button class="btn ghost sm" data-act="intro">Revoir l'intro avec le son</button></div>
     <div class="card"><div class="k">Application</div>
     <div class="vrow"><img src="icon-192.png" alt="" width="56" height="56" style="border-radius:13px"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div>
     <div class="muted tiny" style="margin-top:10px">Logo : le Cervin, d'après une photo de William Beckwith (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrée et recolorée.</div></div>
@@ -832,6 +824,8 @@ document.addEventListener('click', e => {
   if (a === 'settings') return settingsSheet();
   if (a === 'savekey') return saveKey();
   if (a === 'update') return forceUpdate();
+  if (a === 'son') { const o = SON.toggle(); $('#sonLab').textContent = o ? 'Activés' : 'Coupés'; $('#sonBtn').textContent = o ? 'Couper' : 'Activer'; return; }
+  if (a === 'intro') return splash(true);
   if (a === 'forget') { localStorage.removeItem('icu_key'); localStorage.removeItem('cache'); D = null; closeSheet(); return render(); }
   if (a) return openActivity(a);
 });
