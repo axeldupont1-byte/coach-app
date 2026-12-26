@@ -116,7 +116,7 @@ function somPaint() {
   ridge.style.transform = `translate3d(${(w * cfg.at + SOM.x).toFixed(2)}px,0,0)`;
   $('#somSky').style.transform = `translate3d(${(-3.8 + 3.3 * Math.max(-1.05, Math.min(.05, SOM.x / Math.max(1, last * cfg.step)))).toFixed(3)}%,0,0)`;
   const near = Math.max(0, Math.min(last, Math.round(-SOM.x / cfg.step)));
-  if (near !== SOM.i) { SOM.i = near; weekOffset = SOM.weeks[near].off; heroUpdate(); somBody(); }
+  if (near !== SOM.i) { if (SOM.drag) SON.play('tick'); SOM.i = near; weekOffset = SOM.weeks[near].off; heroUpdate(); somBody(); }
 }
 function somSpring(target, damping = 1) {
   cancelAnimationFrame(SOM.raf);
