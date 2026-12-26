@@ -43,6 +43,23 @@ const SON = (() => {
   const pointe = (at, vol = 1) => { note(210, 90, at, .05, .28 * vol); air(at, .025, 1300, 800, 1.2 * vol, 1); air(at + .004, .008, 5200, 4500, .7 * vol, 4); };
   const pistolet = (at, vol) => { air(at, .07, 1800, 600, vol, .5); note(220, 60, at, .12, vol * .25); air(at + .11, .18, 900, 500, vol * .2, .8); };
   const tour = (at, vol, d = .4) => { [1, 2.0, 2.96, 4.2].forEach((m, k) => note(880 * m, 878 * m, at, d / (k * .7 + 1), vol / (k + 1))); };
+  // fermeture éclair : une file de petites dents, d'abord lentes puis serrées ; « monte » = on remonte la veste
+  function zip(at, d, vol, monte = true) {
+    const sr = ac.sampleRate, n = Math.ceil(sr * (d + .02)), b = ac.createBuffer(1, n, sr), x = b.getChannelData(0);
+    for (let t = 0; t < d;) {
+      const p = t / d, vite = Math.sin(Math.PI * (.12 + .76 * p)), f = vol * (.55 + .45 * vite) * alea(.6, 1);
+      const i0 = Math.floor(t * sr), len = Math.floor(sr * .0028);
+      for (let i = 0; i < len && i0 + i < n; i++) x[i0 + i] += (Math.random() * 2 - 1) * Math.exp(-i / (len * .22)) * f;
+      t += 1 / (70 + 230 * vite * (monte ? .5 + p * .7 : 1.2 - p * .7)) * alea(.85, 1.15);
+    }
+    const t0 = ac.currentTime + at, src = ac.createBufferSource(), fl = ac.createBiquadFilter();
+    src.buffer = b; fl.type = 'bandpass'; fl.Q.value = 1.1;
+    fl.frequency.setValueAtTime(monte ? 1800 : 5200, t0); fl.frequency.exponentialRampToValueAtTime(monte ? 5600 : 1600, t0 + d);
+    src.connect(fl); fl.connect(out); src.start(t0);
+    air(at, d, monte ? 900 : 2200, monte ? 2400 : 800, vol * .12, .8); // le frottement du tissu
+  }
+  const tirette = (at, vol) => { note(3900, 3850, at, .05, vol); note(6100, 6000, at, .03, vol * .5); };
+  const pression = (at, vol) => { air(at, .012, 2200, 1800, vol * 5, 1.5); note(320, 120, at, .05, vol * 1.6); };
   const coeur = (at, vol) => { note(150, 70, at, .11, vol, 'triangle'); note(175, 80, at + .14, .09, vol * .75, 'triangle'); };
   // Chaque ambiance répond aux mêmes gestes.
   const PACKS = {
@@ -72,8 +89,13 @@ const SON = (() => {
       tap() { note(180, 90, 0, .08, .28, 'triangle'); }, tab() { coeur(0, .3); }, open() { souffle(0, .3, .22); coeur(.02, .2); }, close() { air(0, .2, 1600, 600, .25, .7); },
       check() { coeur(0, .28); bip(1180, .22, .12, .09); }, uncheck() { note(160, 80, 0, .09, .22, 'triangle'); }, tick() { note(220, 140, 0, .03, .14, 'triangle'); },
       sent() { coeur(0, .32); coeur(.3, .36); bip(988, .55, .1, .12); bip(1319, .66, .22, .13); }},
+    zip: {nom: 'Zip de veste', desc: 'la fermeture éclair, la tirette et le bouton-pression',
+      intro() { zip(.03, .66, 1.6); tirette(.69, .07); pression(.78, .2); },
+      tap() { zip(0, .07, 1.1); }, tab() { zip(0, .13, 1.3); }, open() { zip(0, .24, 1.4); }, close() { zip(0, .2, 1.3, false); },
+      check() { zip(0, .12, 1.3); tirette(.13, .08); }, uncheck() { zip(0, .1, 1, false); }, tick() { zip(0, .03, .8); },
+      sent() { zip(0, .45, 1.6); tirette(.46, .08); pression(.56, .22); }},
   };
-  const pack = () => PACKS[localStorage.getItem('sonPack')] ? localStorage.getItem('sonPack') : 'sentier';
+  const pack = () => PACKS[localStorage.getItem('sonPack')] ? localStorage.getItem('sonPack') : 'zip';
   function play(name, p) {
     if (!on() || !ctx() || ac.state !== 'running') return;
     if (name === 'tick' && performance.now() - last < 60) return;
