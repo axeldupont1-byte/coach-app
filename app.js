@@ -724,6 +724,7 @@ function settingsSheet() {
     ${claudeKeyCard()}
     <div class="card"><div class="k">Sons</div>
     <div class="vrow"><div><b id="sonLab">${SON.on() ? 'Activés' : 'Coupés'}</b><div class="muted small">Sur iPhone, rien ne sort en mode silencieux ni à l'ouverture avant ton premier toucher.</div></div><button class="btn sm" data-act="son" id="sonBtn">${SON.on() ? 'Couper' : 'Activer'}</button></div>
+    <div class="chips" id="sonPacks">${SON.packs().map(p => `<button class="chip ${p.id === SON.pack() ? 'on' : ''}" data-act="sonpack" data-p="${p.id}" aria-pressed="${p.id === SON.pack()}">${esc(p.nom)}</button>`).join('')}</div>
     <button class="btn ghost sm" data-act="intro">Revoir l'intro avec le son</button></div>
     <div class="card"><div class="k">Application</div>
     <div class="vrow"><img src="icon-192.png" alt="" width="56" height="56" style="border-radius:13px"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div>
@@ -825,6 +826,7 @@ document.addEventListener('click', e => {
   if (a === 'savekey') return saveKey();
   if (a === 'update') return forceUpdate();
   if (a === 'son') { const o = SON.toggle(); $('#sonLab').textContent = o ? 'Activés' : 'Coupés'; $('#sonBtn').textContent = o ? 'Couper' : 'Activer'; return; }
+  if (a === 'sonpack') { SON.choose(el.dataset.p); document.querySelectorAll('#sonPacks .chip').forEach(c => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); }); $('#sonLab').textContent = 'Activés'; $('#sonBtn').textContent = 'Couper'; return; }
   if (a === 'intro') return splash(true);
   if (a === 'forget') { localStorage.removeItem('icu_key'); localStorage.removeItem('cache'); D = null; closeSheet(); return render(); }
   if (a) return openActivity(a);
