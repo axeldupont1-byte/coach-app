@@ -272,6 +272,7 @@ function shoesHTML() {
 function extraAction(el) {
   const x = el.dataset.x;
   if (/^chat/.test(x)) return chatAction(el);
+  if (/^gpx/.test(x)) return gpxAction(el);
   if (x === 'race') return raceSheet();
   if (x === 'recap') return openSheet(recapHTML(true, el.dataset.s));
   if (x === 'addcp') {
