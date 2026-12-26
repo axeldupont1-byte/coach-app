@@ -13,12 +13,12 @@ const JOURS_L = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 const TYPES = {
-  ef:    {label: 'Endurance',     color: 'var(--t-ef)',    icon: 'M4 17c3-6 5-6 8 0s5 6 8 0'},
-  cote:  {label: 'Côtes',         color: 'var(--t-cote)',  icon: 'M3 20l6-9 4 5 3-4 5 8z'},
-  qual:  {label: 'Qualité',       color: 'var(--t-qual)',  icon: 'M13 2L4 14h7l-1 8 9-12h-7z'},
-  sl:    {label: 'Sortie longue', color: 'var(--t-sl)',    icon: 'M3 20l5-8 3 4 4-7 6 11zM12 4a2 2 0 1 0 0 .1'},
-  salle: {label: 'Salle',         color: 'var(--t-salle)', icon: 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12'},
-  race:  {label: 'Course',        color: 'var(--t-race)',  icon: 'M5 21V4h11l-2 4 2 4H5'},
+  ef:    {label: 'Endurance',     color: 'var(--c-run)',    icon: 'M4 17c3-6 5-6 8 0s5 6 8 0'},
+  cote:  {label: 'Côtes',         color: 'var(--c-hard)',  icon: 'M3 20l6-9 4 5 3-4 5 8z'},
+  qual:  {label: 'Qualité',       color: 'var(--c-hard)',  icon: 'M13 2L4 14h7l-1 8 9-12h-7z'},
+  sl:    {label: 'Sortie longue', color: 'var(--c-long)',    icon: 'M3 20l5-8 3 4 4-7 6 11zM12 4a2 2 0 1 0 0 .1'},
+  salle: {label: 'Salle',         color: 'var(--c-gym)', icon: 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12'},
+  race:  {label: 'Course',        color: 'var(--ink)',  icon: 'M5 21V4h11l-2 4 2 4H5'},
   note:  {label: 'Note',          color: 'var(--t-rest)',  icon: 'M5 4h14v12H9l-4 4z'},
 };
 
@@ -286,20 +286,30 @@ function sessionCard(e, {label = '', full = true, date = dOf(e)} = {}) {
   const t = T(e);
   const done = date <= today() && actsOn(date).some(a => (a.type === 'WeightTraining') === isGym(e));
   const src = sourceFor(e);
-  let body = '';
+  let intro = '', body = '';
   if (typeOf(e) === 'salle') body = gymHTML(e, date);
   else {
     const {text, blocks} = splitDesc(e.description);
-    body = `${text ? `<div class="desc">${esc(text)}</div>` : ''}${blocks.length ? profileSVG(blocks) : ''}${blocks.length ? (full ? stepsHTML(blocks) : `<details><summary class="muted small" style="margin-top:6px;cursor:pointer">Voir les étapes ›</summary>${stepsHTML(blocks)}</details>`) : ''}${spotFor(e)}`;
+    intro = `${text ? `<div class="desc">${esc(text)}</div>` : ''}${spotFor(e)}`;
+    const rt = routeFor(e), flat = blocks.reduce((n, b) => n + b.reps * b.steps.length, 0) < 2;
+    body = (rt ? profilHTML(rt) : '') + (blocks.length ? (flat ? '' : profileSVG(blocks)) + (full ? stepsHTML(blocks) : `<details><summary class="muted small" style="margin-top:6px;cursor:pointer">Voir les étapes ›</summary>${stepsHTML(blocks)}</details>`) : '');
   }
+  const acts = date <= today() ? actsOn(date).filter(a => (a.type === 'WeightTraining') === isGym(e)) : [];
   return `<div class="card sess" style="--tc:${t.color}">
-    ${label ? `<div class="k">${label}<span class="sp"></span>${done ? '<span class="done-t">✓ faite</span>' : ''}</div>` : ''}
-    <div class="sess-head"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="h2">${esc(e.name)}</div>${pills(e)}</div></div>
-    ${body}
-    ${typeOf(e) !== 'salle' && date >= today() && daysBetween(today(), date) <= 6 ? meteoHTML(date, e) : ''}${fuelHTML(e, date)}
-    ${routeForHTML(e, date)}
-    ${src ? `<div class="src">${icon('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5')}<div><b>Source :</b> ${esc(src.source)}<br><span class="muted">${esc(src.objectif)}</span></div></div>` : ''}
-    ${e.id && e.category === 'WORKOUT' && date >= today() ? `<button class="btn ghost sm" data-x="chat-ev" data-id="${esc(e.id)}">Changer cette séance avec le coach</button>` : ''}
+    <div class="sess-a">
+      ${label ? `<div class="k">${esc(label)}<span class="sp"></span>${done ? '<span class="done-t">✓ faite</span>' : ''}</div>` : ''}
+      <div class="sess-head"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="h2">${esc(e.name)}</div>${pills(e)}</div></div>
+      ${intro}
+      ${canNote(date) ? retourButton(date, e.name) : ''}
+      ${acts.map(actRow).join('')}
+      ${e.id && e.category === 'WORKOUT' && date >= today() ? `<button class="btn ghost sm" data-x="chat-ev" data-id="${esc(e.id)}">Changer cette séance avec le coach</button>` : ''}
+    </div>
+    <div class="sess-b">
+      ${body}
+      ${routeForHTML(e, date)}
+      ${typeOf(e) !== 'salle' && date >= today() && daysBetween(today(), date) <= 6 ? meteoHTML(date, e) : ''}${fuelHTML(e, date)}
+      ${src ? `<div class="src">${icon('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5')}<div><b>Source :</b> ${esc(src.source)}<br><span class="muted">${esc(src.objectif)}</span></div></div>` : ''}
+    </div>
   </div>`;
 }
 
@@ -309,67 +319,7 @@ function phaseOf(date) {
   const w = daysBetween(date, r.date) / 7;
   return w <= 2 ? 'Affûtage' : w <= 10.5 ? 'Spécifique trail' : 'Base';
 }
-function heroHTML() {
-  const r = race(); if (!r) return '';
-  const t = today(), n = daysBetween(t, r.date);
-  const total = Math.max(1, daysBetween(PLAN_START, r.date)), pct = Math.min(100, Math.max(0, (1 - n / total) * 100));
-  return `<div class="hero" data-x="race" style="cursor:pointer"><svg class="mtn" viewBox="0 0 200 90"><path d="M0 90L45 30l25 28 35-50 40 55 25-20 30 47z" fill="#fff"/></svg>
-    <div class="lab">Objectif · ${esc(phaseOf(t))}</div><div class="name">${esc(r.name)}</div><div class="info">${esc(r.info)} · ${esc(dayLabel(r.date))}</div>
-    <div class="big">J-${n} <small>· ${Math.floor(n / 7)} semaines</small></div>
-    <div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div>
-    <div class="phases"><span>Base</span><span><b>Spécifique</b></span><span>Affûtage</span><span>🏁 Détails ›</span></div></div>`;
-}
-function weekStrip() {
-  const m = monday(new Date()); const t = today(); const sel = selDay || t;
-  let h = '<div class="week">';
-  for (let i = 0; i < 7; i++) {
-    const d = ymd(addDays(m, i)); const dd = parseD(d);
-    const ev = evOn(d); const ac = actsOn(d);
-    const dots = ev.map(e => `<span class="dot" style="background:${T(e).color}"></span>`).join('') || (ac.length ? '' : '');
-    const ok = ac.length && d <= t;
-    h += `<button class="wd ${d === t ? 'today' : ''} ${d === sel && d !== t ? 'sel' : ''}" data-day="${d}">${JOURS[dd.getDay()]}<b>${dd.getDate()}</b><span class="dots">${dots}${ok ? '<span class="chk">✓</span>' : ''}</span></button>`;
-  }
-  return h + '</div>';
-}
-function vToday() {
-  const t = today(); const sel = selDay || t;
-  let h = heroHTML() + alertsHTML() + recapHTML();
-  const l = lieuFresh();
-  h += `<div class="card" style="padding:12px">${weekStrip()}<div class="loc" style="margin-top:10px;align-items:center"><span class="pill" data-act="lieu" style="margin:0;cursor:pointer">📍 ${l ? esc((LIEUX[l.id] || LIEUX.autre).nom) : 'Où es-tu cette semaine ?'}</span><span class="sp" style="flex:1"></span>${weekTotalsInline(monday(new Date()))}</div></div>`;
-
-  const la = lastActivity(); if (la) h += autoHTML(la, true);
-  h += chatCardHTML();
-  h += repeatBugHTML();
-
-  // Une analyse écrite plus ancienne que la dernière séance est périmée : on ne l'affiche plus.
-  const note = notes().find(n => dOf(n) <= addDaysStr(t, 1) && !(la && /^analyse/i.test(n.name || '') && dOf(n) < dOf(la)));
-  if (note && daysBetween(dOf(note), t) <= 7) h += `<div class="card"><div class="k">${icon(TYPES.note.icon)} Mot du coach · ${esc(dayLabel(dOf(note)))}</div>${note.name ? `<div style="font-weight:800">${esc(note.name)}</div>` : ''}<div class="desc">${esc(note.description || '')}</div></div>`;
-
-  const evs = evOn(sel);
-  const lab = sel === t ? "Aujourd'hui" : JOURS_L[parseD(sel).getDay()] + ' ' + parseD(sel).getDate();
-  if (evs.length) evs.forEach(e => h += sessionCard(e, {label: lab, date: sel}));
-  else {
-    const ac = actsOn(sel);
-    h += `<div class="card"><div class="k">${esc(lab)}</div><div class="h2">${ac.length ? 'Séance hors plan ✓' : 'Repos 😌'}</div><div class="muted">${ac.length ? esc(ac.map(a => a.name).join(', ')) : 'Pas de séance prévue. Récupération, sommeil, mobilité.'}</div></div>`;
-  }
-  h += stretchHTML();
-  if (sel === t) {
-    const nxt = workouts().find(w => dOf(w) > t);
-    if (nxt) h += sessionCard(nxt, {label: 'Prochaine · ' + dayLabel(dOf(nxt)), full: false});
-    const w = wellLast(); if (w) h += `<div class="card"><div class="k">Forme du jour</div>${formeStats(w)}</div>`;
-    if (evs.length || actsOn(t).length) h += `<button class="btn" data-go="retour">${icon('M4 20h4L19 9l-4-4L4 16z')} Donner mon retour</button>`;
-  }
-  return h;
-}
 const addDaysStr = (s, n) => ymd(addDays(parseD(s), n));
-function weekTotalsInline(m) {
-  const s = ymd(m), e = addDaysStr(s, 6);
-  const plan = workouts().filter(w => dOf(w) >= s && dOf(w) <= e && !isGym(w));
-  const tp = plan.reduce((a, w) => a + (w.moving_time || 0), 0);
-  const tdn = (D?.activities || []).filter(a => dOf(a) >= s && dOf(a) <= e && isRun(a)).reduce((a, x) => a + (x.moving_time || 0), 0);
-  return `<span class="small muted">${dur(tdn) || '0 min'} / ${dur(tp) || '—'} course</span>`;
-}
-
 function formeStats(w) {
   const tsb = Math.round((w.ctl ?? 0) - (w.atl ?? 0));
   let lab = 'Équilibré', col = 'var(--t-sl)';
@@ -383,78 +333,9 @@ function formeStats(w) {
     <div style="margin-top:10px"><span class="pill c" style="background:${col}">${lab}</span>${w.hrv ? `<span class="pill">VFC ${Math.round(w.hrv)}</span>` : ''}${w.restingHR ? `<span class="pill">FC repos ${w.restingHR}</span>` : ''}${w.sleepSecs ? `<span class="pill">Sommeil ${dur(w.sleepSecs)}</span>` : ''}</div>`;
 }
 
-function vSemaine() {
-  const m0 = monday(new Date());
-  const m = addDays(m0, weekOffset * 7); const s = ymd(m), e = addDaysStr(s, 6);
-  const t = today();
-  // Vue d'ensemble jusqu'à la course
-  const r = race();
-  let h = '';
-  if (r) {
-    const weeks = []; let mm = addDays(m0, -14);
-    while (ymd(mm) <= r.date) { weeks.push(ymd(mm)); mm = addDays(mm, 7); }
-    const vol = weeks.map(ws => workouts().filter(w => dOf(w) >= ws && dOf(w) <= addDaysStr(ws, 6) && !isGym(w)).reduce((a, w) => a + (w.moving_time || 0), 0));
-    const light = weeks.map(ws => workouts().some(w => dOf(w) >= ws && dOf(w) <= addDaysStr(ws, 6) && /allégée/i.test(w.name || '')));
-    const max = Math.max(...vol, 3600);
-    h += `<div class="card"><div class="k">Jusqu'à la course<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">course prévue / sem.</span></div><div class="overview">${weeks.map((ws, i) => {
-      const off = Math.round(daysBetween(ymd(m0), ws) / 7); const taper = daysBetween(ws, r.date) < 14;
-      return `<div data-week="${off}"><i class="${light[i] ? 'light' : ''} ${taper ? 'taper' : ''} ${off === weekOffset ? 'cur' : ''}" style="height:${Math.max(4, vol[i] / max * 70)}px"></i><span>${parseD(ws).getDate()}/${parseD(ws).getMonth() + 1}</span></div>`;
-    }).join('')}</div><div class="legend"><span><i style="background:var(--t-sl)"></i>Charge</span><span><i style="background:var(--t-ef)"></i>Allégée</span><span><i style="background:var(--t-race)"></i>Affûtage</span></div></div>`;
-  }
-  // Semaine
-  const plan = workouts().filter(w => dOf(w) >= s && dOf(w) <= e);
-  const acts = (D?.activities || []).filter(a => dOf(a) >= s && dOf(a) <= e);
-  const runP = plan.filter(w => !isGym(w)).reduce((a, w) => a + (w.moving_time || 0), 0);
-  const runD = acts.filter(isRun).reduce((a, x) => a + (x.moving_time || 0), 0);
-  const dplus = acts.filter(isRun).reduce((a, x) => a + (x.total_elevation_gain || 0), 0);
-  const nbP = plan.length, nbD = new Set(acts.map(a => dOf(a))).size;
-  const titre = weekOffset === 0 ? 'Cette semaine' : weekOffset === 1 ? 'Semaine prochaine' : weekOffset === -1 ? 'Semaine dernière' : `Semaine du ${parseD(s).getDate()} ${MOIS[parseD(s).getMonth()]}`;
-  h += `<div class="wnav"><button data-wk="-1">‹</button><b>${titre}</b><button data-wk="1">›</button></div>`;
-  h += `<div class="card"><div class="k">${esc(phaseOf(s))}<span class="sp"></span>${esc(dayLabel(s))} → ${esc(dayLabel(e))}</div>
-    <div class="wsum"><div><b>${dur(runP) || '—'}</b>course prévue</div><div><b>${dur(runD) || '0'}</b>course faite</div><div><b>${Math.round(dplus)} m</b>D+ fait</div><div><b>${nbD}/${nbP}</b>séances</div></div>`;
-  for (let i = 0; i < 7; i++) {
-    const d = addDaysStr(s, i); const dd = parseD(d);
-    const evs = evOn(d); const ac = actsOn(d);
-    let body = evs.map(ev => {
-      const st = d < t ? (ac.length ? ' <span class="done-t">✓</span>' : ' <span class="miss-t">· pas faite</span>') : (d === t && ac.length ? ' <span class="done-t">✓</span>' : '');
-      return `<div class="it" data-ev="${esc(ev.id)}"><span class="bar2" style="background:${T(ev).color}"></span><div><div class="t">${esc(ev.name)}${st}</div><div class="m">${esc(T(ev).label)}${ev.moving_time ? ' · ' + esc(dur(ev.moving_time)) : ''}${ev.icu_training_load ? ' · charge ' + esc(ev.icu_training_load) : ''}</div></div></div>`;
-    }).join('');
-    ac.filter(a => !evs.length || !evs.some(ev => isGym(ev) === (a.type === 'WeightTraining'))).forEach(a => body += `<div class="it" data-act="${esc(a.id)}"><span class="bar2" style="background:var(--t-rest)"></span><div><div class="t">${esc(a.name || 'Activité')} <span class="done-t">✓</span></div><div class="m">hors plan · ${esc(dur(a.moving_time))}${a.distance ? ' · ' + esc(km(a.distance)) : ''}</div></div></div>`);
-    if (!body) body = '<div class="muted small" style="padding-top:4px">Repos</div>';
-    h += `<div class="day ${d === t ? 'today' : ''}"><div class="dn"><span>${JOURS[dd.getDay()]}</span><b>${dd.getDate()}</b>${d >= t ? meteoMini(d) : ''}</div><div class="w">${body}</div></div>`;
-  }
-  h += '</div>' + (s <= t ? `<button class="btn ghost sm" data-x="recap" data-s="${s}">📊 Voir le bilan de cette semaine</button>` : '');
-  return h;
-}
-
 // ---------- Retour ----------
 let R = null;
 const R0 = () => ({date: today(), seance: '', fait: 'Oui', rpe: 6, douleur: 'Non', zone: '', forme: 3, com: ''});
-function vRetour() {
-  R = R || R0();
-  const t = today(), y = addDaysStr(t, -1);
-  const evs = evOn(R.date), acts = actsOn(R.date);
-  const opts = [...evs.map(w => w.name), ...acts.map(a => a.name).filter(n => n && !evs.some(w => w.name === n)), 'Autre / séance libre'];
-  if (!opts.includes(R.seance)) R.seance = opts[0];
-  const seg = (f, vals, labels) => `<div class="seg">${vals.map((v, i) => `<button type="button" class="${String(R[f]) === String(v) ? 'on' : ''}" data-r="${f}" data-v="${esc(v)}">${esc(labels ? labels[i] : v)}</button>`).join('')}</div>`;
-  const rpeCol = v => v <= 3 ? 'var(--z2)' : v <= 5 ? 'var(--t-sl)' : v <= 7 ? 'var(--z3)' : v <= 8 ? 'var(--z4)' : 'var(--z5)';
-  const hist = LS.get('retours', []).slice(0, 5);
-  return `<div class="card">
-    <label style="margin-top:0">Jour</label>${seg('date', [t, y], ["Aujourd'hui", 'Hier'])}
-    <label>Séance</label><select id="rSeance">${opts.map(o => `<option ${o === R.seance ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
-    <label>Faite ?</label>${seg('fait', ['Oui', 'Partiel', 'Non'])}
-    <label>Effort ressenti (RPE) <span class="muted">· ${R.rpe}/10</span></label>
-    <div class="rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<button type="button" class="${R.rpe === v ? 'on' : ''}" style="${R.rpe === v ? 'background:' + rpeCol(v) : ''}" data-r="rpe" data-v="${v}">${v}</button>`).join('')}</div>
-    <div class="muted small" style="display:flex;justify-content:space-between;margin-top:4px"><span>très facile</span><span>maximal</span></div>
-    <label>Douleur ?</label>${seg('douleur', ['Non', 'Légère', 'Forte'])}
-    ${R.douleur !== 'Non' ? `<input type="text" id="rZone" placeholder="Où ? (genou, mollet, tibia…)" value="${esc(R.zone)}" style="margin-top:8px">` : ''}
-    <label>Forme générale</label>${seg('forme', [1, 2, 3, 4, 5], ['😫', '😕', '😐', '🙂', '🔥'])}
-    <label>Commentaire</label><textarea id="rCom" placeholder="Sensations, terrain, nutrition, sommeil…">${esc(R.com)}</textarea>
-    <button class="btn" id="sendR">Envoyer au coach</button><div id="rmsg"></div>
-  </div>
-  ${hist.length ? `<div class="card"><div class="k">Derniers retours</div>${hist.map(x => `<div class="act" style="cursor:default"><div style="flex:1"><div class="t">${esc(x.seance)}</div><div class="m">${esc(dayLabel(x.date))} · ${esc(x.fait)}</div></div><span class="pill c" style="background:${rpeCol(x.rpe)};margin:0">RPE ${esc(x.rpe)}</span></div>`).join('')}</div>` : ''}
-  <p class="muted small" style="padding:0 6px">Ton retour est enregistré dans Intervals.icu (commentaire du jour + RPE sur l'activité). Le coach le lit chaque soir pour adapter les 7 prochains jours.</p>`;
-}
 async function sendRetour() {
   const b = $('#sendR'), m = $('#rmsg');
   R.seance = $('#rSeance')?.value || R.seance; R.com = $('#rCom')?.value || ''; R.zone = $('#rZone')?.value || R.zone;
@@ -471,8 +352,7 @@ async function sendRetour() {
       try { await api(`/activity/${act.id}`, {method: 'PUT', body: JSON.stringify({icu_rpe: R.rpe, feel: 6 - R.forme})}); extra = ' RPE ajouté à ton activité.'; } catch (e) {}
     }
     const hist = LS.get('retours', []); hist.unshift({date: R.date, seance: R.seance, rpe: R.rpe, fait: R.fait}); LS.set('retours', hist.slice(0, 30));
-    R = null; render();
-    $('#rmsg').innerHTML = `<div class="msg ok">Retour envoyé au coach ✓${esc(extra)}</div>`;
+    R = null; closeSheet(); render(); toast(`Retour envoyé au coach ✓${extra}`);
   } catch (e) {
     b.disabled = false; b.textContent = 'Envoyer au coach';
     m.innerHTML = `<div class="msg err">${esc(e.message)} Ton texte est conservé, réessaie.</div>`;
@@ -558,7 +438,7 @@ function vForme() {
   const recCol = rec >= 66 ? 'var(--t-sl)' : rec >= 40 ? 'var(--z3)' : 'var(--t-qual)';
   const recTxt = rec >= 66 ? 'Prêt pour une séance dure' : rec >= 40 ? 'Ok pour une séance normale' : 'Privilégie la récup';
   h += `<div class="card"><div class="k">Récupération du jour</div>
-    <div class="rings">${ring(rec / 100, recCol, rec, 'récup')}${ring((sleepS ?? (sleepH ? sleepH / 3600 / 8 * 100 : 0)) / 100, '#6366f1', sleepS != null ? Math.round(sleepS) : (sleepH ? dur(sleepH) : '—'), 'sommeil')}${ring(Math.min(1, (w.ctl || 0) / 60), '#2563eb', Math.round(w.ctl || 0), 'forme')}</div>
+    <div class="rings">${ring(rec / 100, recCol, rec, 'récup')}${ring((sleepS ?? (sleepH ? sleepH / 3600 / 8 * 100 : 0)) / 100, '#7fb3a8', sleepS != null ? Math.round(sleepS) : (sleepH ? dur(sleepH) : '—'), 'sommeil')}${ring(Math.min(1, (w.ctl || 0) / 60), '#7fb3a8', Math.round(w.ctl || 0), 'forme')}</div>
     <div class="reco" style="border-color:${recCol}"><b style="color:${recCol}">${recTxt}</b><span class="muted small">Calculé sur ta fraîcheur (TSB ${tsb != null ? (tsb > 0 ? '+' : '') + tsb : '—'}), ta VFC et ta FC de repos des 7 derniers jours comparées à ta moyenne.</span></div></div>`;
 
   // 2. Cœur : VO2max, FC repos, FC max, VFC
@@ -598,8 +478,8 @@ function vForme() {
   if (nights.some(n => n.sleepSecs)) {
     const mx = Math.max(...nights.map(n => n.sleepSecs || 0), 8 * 3600);
     h += `<div class="card"><div class="k">Sommeil · 14 nuits<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">moy. ${dur(avg(nights.map(n => n.sleepSecs)))}</span></div>
-      <div class="sleep">${nights.map(n => { const s = n.sleepScore; const col = s == null ? '#6366f1' : s >= 80 ? '#6366f1' : s >= 60 ? '#a78bfa' : '#f59e0b'; return `<div><i style="height:${(n.sleepSecs || 0) / mx * 80}px;background:${col}"></i><span>${parseD(n.id).getDate()}</span></div>`; }).join('')}</div>
-      <div class="legend"><span><i style="background:#6366f1"></i>Bonne nuit</span><span><i style="background:#a78bfa"></i>Moyenne</span><span><i style="background:#f59e0b"></i>Mauvaise</span>${last('weight') ? `<span>Poids : ${last('weight')} kg</span>` : ''}${last('steps') ? `<span>Pas hier : ${Number(last('steps')).toLocaleString('fr-FR')}</span>` : ''}</div></div>`;
+      <div class="sleep">${nights.map(n => { const s = n.sleepScore; const col = s == null ? '#7fb3a8' : s >= 80 ? '#7fb3a8' : s >= 60 ? '#4f7a70' : '#f59e0b'; return `<div><i style="height:${(n.sleepSecs || 0) / mx * 80}px;background:${col}"></i><span>${parseD(n.id).getDate()}</span></div>`; }).join('')}</div>
+      <div class="legend"><span><i style="background:#7fb3a8"></i>Bonne nuit</span><span><i style="background:#4f7a70"></i>Moyenne</span><span><i style="background:#f59e0b"></i>Mauvaise</span>${last('weight') ? `<span>Poids : ${last('weight')} kg</span>` : ''}${last('steps') ? `<span>Pas hier : ${Number(last('steps')).toLocaleString('fr-FR')}</span>` : ''}</div></div>`;
   }
 
   // 6. Activités
@@ -621,13 +501,13 @@ function chartFit(well) {
   const line = (arr, fy) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${fy(v).toFixed(1)}`).join('');
   const area = `${line(pts.map(p => p.ctl), y)}L${x(pts.length - 1)},${H * 0.56}L${x(0)},${H * 0.56}Z`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Forme, fatigue et fraîcheur sur 60 jours">
-    <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2563eb" stop-opacity=".25"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7fb3a8" stop-opacity=".25"/><stop offset="1" stop-color="#7fb3a8" stop-opacity="0"/></linearGradient></defs>
     <path d="${area}" fill="url(#g1)"/>
-    <path d="${line(pts.map(p => p.atl), y)}" fill="none" stroke="#a855f7" stroke-width="2" opacity=".85"/>
-    <path d="${line(pts.map(p => p.ctl), y)}" fill="none" stroke="#2563eb" stroke-width="3"/>
+    <path d="${line(pts.map(p => p.atl), y)}" fill="none" stroke="#d9c68f" stroke-width="2" opacity=".85"/>
+    <path d="${line(pts.map(p => p.ctl), y)}" fill="none" stroke="#7fb3a8" stroke-width="3"/>
     <line x1="${P}" x2="${W - P}" y1="${yt(0)}" y2="${yt(0)}" stroke="currentColor" opacity=".15"/>
-    <path d="${line(tsb, yt)}" fill="none" stroke="#ea580c" stroke-width="2"/>
-  </svg><div class="legend"><span><i style="background:#2563eb"></i>Forme (CTL)</span><span><i style="background:#a855f7"></i>Fatigue (ATL)</span><span><i style="background:#ea580c"></i>Fraîcheur (TSB)</span></div>`;
+    <path d="${line(tsb, yt)}" fill="none" stroke="#e8843c" stroke-width="2"/>
+  </svg><div class="legend"><span><i style="background:#7fb3a8"></i>Forme (CTL)</span><span><i style="background:#d9c68f"></i>Fatigue (ATL)</span><span><i style="background:#e8843c"></i>Fraîcheur (TSB)</span></div>`;
 }
 function chartWeeks() {
   const m0 = monday(new Date()); const weeks = [];
@@ -760,10 +640,10 @@ function drawMap(pts, wpts = []) {
       el.innerHTML = '';
       const map = L.map(el, {zoomControl: false, attributionControl: true});
       L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 16, attribution: '© OpenStreetMap, © OpenTopoMap'}).addTo(map);
-      const line = L.polyline(pts, {color: '#ea580c', weight: 4}).addTo(map);
+      const line = L.polyline(pts, {color: '#e8843c', weight: 4}).addTo(map);
       L.circleMarker(pts[0], {radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2}).addTo(map);
       L.circleMarker(pts[pts.length - 1], {radius: 6, color: '#fff', fillColor: '#dc2626', fillOpacity: 1, weight: 2}).addTo(map);
-      wpts.forEach(w => L.circleMarker([w[0], w[1]], {radius: 5, color: '#fff', fillColor: '#2563eb', fillOpacity: 1, weight: 2}).bindTooltip(esc(w[2])).addTo(map));
+      wpts.forEach(w => L.circleMarker([w[0], w[1]], {radius: 5, color: '#fff', fillColor: '#7fb3a8', fillOpacity: 1, weight: 2}).bindTooltip(esc(w[2])).addTo(map));
       map.fitBounds(line.getBounds(), {padding: [16, 16]});
     } catch (e) { fallback(); }
   };
@@ -795,7 +675,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '5.9';
+const APP_VERSION = '6.0';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -824,20 +704,27 @@ async function forceUpdate() {
   } catch (e) {}
   location.replace(location.pathname + '?t=' + Date.now());
 }
+// Les sommets de l'intro : la semaine en cours, puis les dernières grosses sorties jusqu'à la course.
+function splashPeaks() {
+  if (!D) return [];
+  const w = somWeeks().filter(x => x.off >= 0 && x.dp);
+  return w[w.length - 1]?.race ? (w.length > 4 ? [w[0], ...w.slice(-3)] : w).map(x => ({m: x.dp})) : [];
+}
 function splash() {
   if (sessionStorage.getItem('splashed')) return;
   sessionStorage.setItem('splashed', '1');
   const r = race(); const n = r ? daysBetween(today(), r.date) : null;
   const s = document.createElement('div'); s.className = 'splash';
-  s.innerHTML = `<div class="sp-in"><img src="icon-192.png" alt=""><div class="sp-t">Coach</div>${n != null && n >= 0 ? `<div class="sp-j">J-${n} · ${esc(r.name)}</div>` : ''}</div>
-  <div class="sp-skip">Touchez pour passer</div>`;
+  const big = n == null || n < 0 ? 'Coach' : n === 0 ? 'Jour J' : `${n} jour${n > 1 ? 's' : ''}`;
+  s.innerHTML = `<div class="sp-in">${big === 'Coach' ? '' : '<div class="sp-k">Coach</div>'}<div class="sp-t">${big}</div>${big === 'Coach' ? '' : `<div class="sp-j">${n ? (/^trail\b/i.test(r.name) ? 'avant le ' : 'avant ') : ''}${esc(shortName(r.name))}, ${dayMonth(r.date)}</div>`}</div>
+  <div class="sp-skip">Touche pour passer</div>`;
   document.body.appendChild(s);
   // Barre d'état de la couleur du ciel pendant l'animation, puis couleur de la page
   let done = false, stop = null;
   const end = () => { if (done) return; done = true; stop && stop(); s.classList.add('out'); setTimeout(() => s.remove(), 650); };
   s.addEventListener('click', end);
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  try { if (!reduce && typeof splash3d === 'function') stop = splash3d(s, end); else setTimeout(end, 1200); }
+  try { stop = splash3d(s, end, {peaks: splashPeaks(), still: reduce}); }
   catch (e) { setTimeout(end, 800); }
   setTimeout(end, 7000); // garde-fou
 }
@@ -855,7 +742,7 @@ function settingsSheet() {
     ${claudeKeyCard()}
     <div class="card"><div class="k">Application</div>
     <div class="vrow"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div></div>
-    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise la bulle en haut de l'écran.</div>`);
+    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise le bouton « Coach ».</div>`);
 }
 async function saveKey() {
   const v = $('#key').value.trim(); if (!v) return;
@@ -887,12 +774,12 @@ window.addEventListener('popstate', () => { $('#sheet')?.remove(); document.body
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 function toast(t) {
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:60;background:var(--ink);color:var(--card);padding:12px 14px;border-radius:14px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.2)';
+  el.style.cssText = 'position:fixed;left:16px;right:16px;max-width:520px;margin:0 auto;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:60;background:var(--ink);color:var(--card);padding:12px 14px;border-radius:14px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.2)';
   el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3500);
 }
 
 // ---------- Rendu ----------
-const TITLES = {today: "Aujourd'hui", semaine: 'Semaine', retour: 'Retour', forme: 'Forme', progres: 'Progrès', seances: 'Séances'};
+const TITLES = {today: 'Entraînement', forme: 'Forme', progres: 'Progrès', seances: 'Séances'};
 let lastView = null;
 function go(v) { view = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); window.scrollTo(0, 0); }
 function setSync() {
@@ -903,32 +790,36 @@ function setSync() {
 }
 function render() {
   $('#title').textContent = TITLES[view];
+  document.body.dataset.view = view;
   setSync();
-  if (!getKey() && view !== 'seances') {
-    $('#main').innerHTML = heroHTML() + `<div class="card"><div class="h2">Bienvenue 👋</div><p>Connecte l'app à Intervals.icu avec ta clé API (une seule fois) pour voir ton plan, ta forme et tes sorties.</p><button class="btn" data-act="settings">Connecter Intervals.icu</button></div>`;
-    return;
-  }
-  const fn = {today: vToday, semaine: vSemaine, retour: vRetour, forme: vForme, progres: vProgres, seances: vSeances}[view];
-  const err = D?.error ? `<div class="msg err" style="margin:0 0 12px">${esc(D.error)}</div>` : '';
   const m = $('#main');
-  m.innerHTML = err + (D || view === 'seances' ? fn() : '<div class="card muted">Chargement…</div>');
+  if (view === 'today') renderSommets(m);
+  else if (!getKey() && view !== 'seances') {
+    m.innerHTML = `<div class="card"><div class="h2">Bienvenue</div><p>Connecte l'app à Intervals.icu avec ta clé API (une seule fois) pour voir ton plan, ta forme et tes sorties.</p><button class="btn" data-act="settings">Connecter Intervals.icu</button></div>`;
+  } else {
+    const fn = {forme: vForme, progres: vProgres, seances: vSeances}[view];
+    const err = D?.error ? `<div class="msg err" style="margin:0 0 12px">${esc(D.error)}</div>` : '';
+    m.innerHTML = err + (D || view === 'seances' ? fn() : '<div class="card muted">Chargement…</div>');
+  }
   if (lastView !== view) { m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); lastView = view; }
 }
 
 // Délégation des événements (pas de gestionnaires inline)
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-x],[data-v],[data-go],[data-day],[data-wk],[data-week],[data-r],[data-act],[data-lieu],[data-lib],[data-gym],[data-ev],#sendR');
+  const el = e.target.closest('[data-x],[data-v],[data-day],[data-wk],[data-week],[data-r],[data-act],[data-lieu],[data-lib],[data-gym],[data-ev],#sendR');
   if (!el) return;
   if (el.dataset.x) return extraAction(el);
   if (el.closest('nav') && el.dataset.v) { haptic(); return go(el.dataset.v); }
   if (el.id === 'sendR') return sendRetour();
-  if (el.dataset.go) return go(el.dataset.go);
-  if (el.dataset.day) { selDay = el.dataset.day === today() ? null : el.dataset.day; return render(); }
-  if (el.dataset.wk) { weekOffset += +el.dataset.wk; return render(); }
-  if (el.dataset.week != null && el.dataset.week !== '') { weekOffset = +el.dataset.week; return render(); }
+  if (el.dataset.wk != null) { const n = +el.dataset.wk; haptic(); return somGo(n ? weekOffset + n : 0); }
+  if (el.dataset.week != null && el.dataset.week !== '') {
+    selDay = el.dataset.day || null; weekOffset = +el.dataset.week; somGo(weekOffset);
+    return window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+  if (el.dataset.day) { selDay = el.dataset.day; return somBody(); }
   if (el.dataset.r) {
-    R.seance = $('#rSeance')?.value || R.seance; R.com = $('#rCom')?.value ?? R.com; R.zone = $('#rZone')?.value ?? R.zone;
-    const f = el.dataset.r, v = el.dataset.v; R[f] = (f === 'rpe' || f === 'forme') ? +v : v; if (f === 'date') R.seance = ''; return render();
+    retourKeep();
+    const f = el.dataset.r, v = el.dataset.v; R[f] = f === 'forme' ? +v : v; if (f === 'date') R.seance = ''; return retourRender();
   }
   if (el.dataset.lieu) return setLieu(el.dataset.lieu);
   if (el.dataset.lib) { libFilter = el.dataset.lib; return render(); }
@@ -937,6 +828,7 @@ document.addEventListener('click', e => {
   const a = el.dataset.act;
   if (a === 'back') { haptic(); return closeSheet(); }
   if (a === 'lieu') return lieuSheet();
+  if (a === 'retour') return retourSheet(el.dataset.d, el.dataset.s);
   if (a === 'geo') return geoLieu();
   if (a === 'settings') return settingsSheet();
   if (a === 'savekey') return saveKey();
