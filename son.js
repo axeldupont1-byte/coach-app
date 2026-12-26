@@ -63,6 +63,12 @@ const SON = (() => {
   const coeur = (at, vol) => { note(150, 70, at, .11, vol, 'triangle'); note(175, 80, at + .14, .09, vol * .75, 'triangle'); };
   // Chaque ambiance répond aux mêmes gestes.
   const PACKS = {
+    doux: {nom: 'De base', desc: 'les premiers sons, ronds et discrets',
+      intro() { [0, 1, 2, 3, 4].forEach(i => { const f = 220 * [1, 1.125, 1.25, 1.5, 2][i]; note(f, f, .04 + i * .045, .16, .16, 'triangle'); }); note(110, 55, .25, .5, .4); air(.7, .36, 500, 4200, .22); },
+      tap() { note(520, 380, 0, .07, .16); }, tab() { note(300, 200, 0, .09, .22); note(900, 700, 0, .03, .05); },
+      open() { note(392, 392, 0, .12, .14, 'triangle'); note(587, 587, .05, .16, .12, 'triangle'); }, close() { note(440, 294, 0, .11, .12, 'triangle'); },
+      check() { note(660, 660, 0, .09, .14); note(990, 990, .07, .18, .14); }, uncheck() { note(440, 330, 0, .09, .12); },
+      tick() { note(1200, 900, 0, .025, .07); }, sent() { [523, 659, 784, 1047].forEach((f, i) => note(f, f, i * .07, .22, .14, 'triangle')); }},
     sentier: {nom: 'Foulées', desc: 'tes pas sur les graviers d’un sentier',
       intro() { [0, .17, .32, .45, .57].forEach((t, i) => pas(.03 + t, .5 + i * .13)); souffle(.68, .45, .45); },
       tap() { pas(0, .5); }, tab() { pas(0, .85); }, open() { pas(0, .5); pas(.09, .75); }, close() { pas(0, .7); pas(.09, .4); },
@@ -95,7 +101,7 @@ const SON = (() => {
       check() { zip(0, .12, 1.3); tirette(.13, .08); }, uncheck() { zip(0, .1, 1, false); }, tick() { zip(0, .03, .8); },
       sent() { zip(0, .45, 1.6); tirette(.46, .08); pression(.56, .22); }},
   };
-  const pack = () => PACKS[localStorage.getItem('sonPack')] ? localStorage.getItem('sonPack') : 'zip';
+  const pack = () => PACKS[localStorage.getItem('sonPack')] ? localStorage.getItem('sonPack') : 'doux';
   function play(name, p) {
     if (!on() || !ctx() || ac.state !== 'running') return;
     if (name === 'tick' && performance.now() - last < 60) return;
