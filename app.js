@@ -477,7 +477,7 @@ function vForme() {
 
   // 6. Activités
   const acts = (D?.activities || []).slice().sort((a, b) => String(b.start_date_local).localeCompare(String(a.start_date_local))).slice(0, 15);
-  if (acts.length) h += `<div class="card"><div class="k">Dernières activités<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">touche pour le détail et le tracé</span></div>${acts.map(a => { const t = actIcon(a); return `<div class="act" data-act="${esc(a.id)}"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="t">${esc(a.name || a.type || 'Activité')}</div><div class="m">${esc(dayLabel(dOf(a)))} · ${esc(dur(a.moving_time))}${a.distance ? ' · ' + esc(km(a.distance)) : ''}${a.total_elevation_gain ? ' · ' + Math.round(a.total_elevation_gain) + ' D+' : ''}</div></div><div class="m" style="text-align:right">${a.average_heartrate ? '♥ ' + Math.round(a.average_heartrate) : ''}${a.icu_training_load ? '<br>charge ' + esc(a.icu_training_load) : ''}</div></div>`; }).join('')}</div>`;
+  if (acts.length) h += `<div class="card"><div class="k">Dernières activités<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">détail et tracé</span></div>${acts.map(a => { const t = actIcon(a); return `<div class="act" data-act="${esc(a.id)}"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="t">${esc(a.name || a.type || 'Activité')}</div><div class="m">${esc(dayLabel(dOf(a)))} · ${esc(dur(a.moving_time))}${a.distance ? ' · ' + esc(km(a.distance)) : ''}${a.total_elevation_gain ? ' · ' + Math.round(a.total_elevation_gain) + ' D+' : ''}</div></div><div class="m" style="text-align:right">${a.average_heartrate ? '♥ ' + Math.round(a.average_heartrate) : ''}${a.icu_training_load ? '<br>charge ' + esc(a.icu_training_load) : ''}</div></div>`; }).join('')}</div>`;
   h += `<p class="muted tiny" style="padding:0 6px">Données Garmin via Intervals.icu. Pas disponibles ici : Body Battery, Training Readiness, statut d'entraînement et prédictions de course Garmin (Garmin ne les partage pas avec Intervals.icu). Le score de récup ci-dessus est un équivalent calculé par l'app.</p>`;
   return h;
 }
@@ -668,7 +668,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '6.3';
+const APP_VERSION = '6.4';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
