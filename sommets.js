@@ -4,7 +4,7 @@
 
 const DESK = window.matchMedia('(min-width: 900px)');
 const SOM = {key: '', weeks: [], x: 0, v: 0, raf: 0, drag: null, i: 0};
-const somCfg = () => DESK.matches ? {step: 330, sc: .235, base: 400, at: .62, phone: false} : {step: 170, sc: .125, base: 210, at: .5, phone: true};
+const somCfg = () => DESK.matches ? {step: 330, sc: .235, base: 400, at: .62, phone: false} : {step: Math.min(170, innerWidth / 2 - 36), sc: .125, base: 210, at: .5, phone: true}; // les sommets voisins restent entiers à l'écran
 const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- Données des sommets ----------

@@ -113,9 +113,10 @@ nav button.on{background:var(--brand);color:var(--on)}
 /* intro */
 .splash{position:fixed;inset:0;z-index:100;overflow:hidden;background:var(--brand);color:#141614;container-type:size;cursor:pointer;animation:pente .34s cubic-bezier(.7,0,.2,1) .78s both}
 .sp-mot{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;font:800 min(43cqw,88cqh)/.85 var(--disp);letter-spacing:-.02em}
-.sp-mot span{display:block;overflow:hidden;padding:.02em 0 .04em}
+.sp-mot span{display:block;overflow:hidden;padding:.02em .03em .04em;margin:0 -.03em}
 .sp-mot b{display:block;font-weight:800;animation:mo .34s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*45ms)}
-@media (orientation:portrait){.sp-mot{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;margin:-50cqw 0 0 -50cqh;transform:rotate(90deg);font-size:min(43cqh,120cqw)}}
+/* debout : le mot tient entre l'encoche et la barre du bas, avec de l'air autour */
+@media (orientation:portrait){.sp-mot{--h:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:calc(100cqh - var(--h) - var(--b) - 64px);inset:auto;left:50%;top:calc(50% + (var(--h) - var(--b)) / 2);width:var(--l);height:100cqw;margin:0;transform:translate(-50%,-50%) rotate(90deg);font-size:min(calc(var(--l) * .43),76cqw)}}
 @keyframes mo{from{transform:translateY(105%)}}
 @keyframes pente{from{clip-path:polygon(0 0,100% 0,100% 125%,0 100%)}to{clip-path:polygon(0 0,100% 0,100% 0,0 -25%)}}
 /* iPhone : l'intro attend le premier toucher */
