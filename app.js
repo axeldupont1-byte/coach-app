@@ -704,20 +704,27 @@ async function forceUpdate() {
   } catch (e) {}
   location.replace(location.pathname + '?t=' + Date.now());
 }
+// Les sommets de l'intro : la semaine en cours, puis les dernières grosses sorties jusqu'à la course.
+function splashPeaks() {
+  if (!D) return [];
+  const w = somWeeks().filter(x => x.off >= 0 && x.dp);
+  return w[w.length - 1]?.race ? (w.length > 6 ? [w[0], ...w.slice(-5)] : w).map(x => ({m: x.dp})) : [];
+}
 function splash() {
   if (sessionStorage.getItem('splashed')) return;
   sessionStorage.setItem('splashed', '1');
   const r = race(); const n = r ? daysBetween(today(), r.date) : null;
   const s = document.createElement('div'); s.className = 'splash';
-  s.innerHTML = `<div class="sp-in"><img src="icon-192.png" alt=""><div class="sp-t">Coach</div>${n != null && n >= 0 ? `<div class="sp-j">J-${n} · ${esc(r.name)}</div>` : ''}</div>
-  <div class="sp-skip">Touchez pour passer</div>`;
+  const big = n == null || n < 0 ? 'Coach' : n === 0 ? 'Jour J' : `${n} jour${n > 1 ? 's' : ''}`;
+  s.innerHTML = `<div class="sp-in">${big === 'Coach' ? '' : '<div class="sp-k">Coach</div>'}<div class="sp-t">${big}</div>${big === 'Coach' ? '' : `<div class="sp-j">${n ? (/^trail\b/i.test(r.name) ? 'avant le ' : 'avant ') : ''}${esc(shortName(r.name))}, ${dayMonth(r.date)}</div>`}</div>
+  <div class="sp-skip">Touche pour passer</div>`;
   document.body.appendChild(s);
   // Barre d'état de la couleur du ciel pendant l'animation, puis couleur de la page
   let done = false, stop = null;
   const end = () => { if (done) return; done = true; stop && stop(); s.classList.add('out'); setTimeout(() => s.remove(), 650); };
   s.addEventListener('click', end);
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  try { if (!reduce && typeof splash3d === 'function') stop = splash3d(s, end); else setTimeout(end, 1200); }
+  try { stop = splash3d(s, end, {peaks: splashPeaks(), still: reduce}); }
   catch (e) { setTimeout(end, 800); }
   setTimeout(end, 7000); // garde-fou
 }

@@ -1,194 +1,148 @@
-// Animation d'ouverture : un coureur stylisé court de gauche à droite et franchit
-// plusieurs montagnes ; la caméra le suit de côté. Plans en profondeur (parallaxe),
-// lumière du lever de soleil, brume, particules. Canvas 2D, sans dépendance.
-function splash3d(host, onEnd) {
-  const DUR = 5400;
+'use strict';
+// Animation d'ouverture : un coureur enchaîne les sommets de la saison (les mêmes que l'écran Entraînement)
+// jusqu'à celui de la course, pendant que le soleil gagne les Alpilles. Canvas 2D, sans dépendance.
+// peaks : [{m: mètres de montée}], le dernier est la course. still : une seule image, sans mouvement.
+function splash3d(host, onEnd, {peaks = [], still = false} = {}) {
+  const DUR = still ? 1500 : 5000;
   const cv = document.createElement('canvas'); cv.className = 'sp-cv'; host.prepend(cv);
   const ctx = cv.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = window.innerWidth, H = window.innerHeight;
+  const W = window.innerWidth, H = window.innerHeight, wide = W >= 900;
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3 - 2 * t);
+  let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const DARK = '#1c1c1c', CREAM = '#efede6', ORANGE = '#d2691e';
 
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const smooth = t => t * t * (3 - 2 * t);
+  document.fonts?.load?.('600 20px "Barlow Condensed"'); document.fonts?.load?.('800 20px "Barlow Condensed"');
 
-  // ---------- Terrain du premier plan : plusieurs montagnes à franchir ----------
-  const WW = W * 4.4;                       // largeur du monde
-  const BASE = H * .86;
-  const PEAKS = [[.95, .20, .30], [1.85, .29, .34], [2.75, .24, .30], [3.75, .40, .40]]; // x (en W), hauteur (en H), largeur (en W)
-  const groundY = x => {
-    let y = BASE;
-    PEAKS.forEach(([px, ph, pw]) => { const d = (x - px * W) / (pw * W); y -= ph * H * Math.exp(-d * d * 2.2); });
-    return y + Math.sin(x * .035) * 3 + Math.sin(x * .011 + 1) * 6;
+  // ---------- La crête : un sommet par grosse sortie ----------
+  const P = peaks.length > 1 ? peaks : [550, 400, 700, 900, 1000, 1300].map(m => ({m}));
+  const step = wide ? Math.min(W * .3, 460) : W * .66, top = Math.max(...P.map(p => p.m), 600);
+  const BASE = H * (wide ? .86 : .82), sc = H * (wide ? .42 : .38) / top, X0 = W * .5;
+  const xs = P.map((_, i) => X0 + i * step), hs = P.map(p => Math.max(p.m, 120) * sc);
+  const half = hs.map(h => step * .5 + h * .42), SUMX = xs[xs.length - 1], WW = SUMX + W;
+  const smoothY = x => {
+    let v = H * .035 + Math.sin(x / step * 2.1) * H * .012;
+    for (let i = 0; i < xs.length; i++) { const t = Math.abs(x - xs[i]) / half[i]; if (t < 1) v = Math.max(v, hs[i] * Math.pow(1 - t, 1.12)); }
+    return BASE - v;
   };
-  const SUMX = PEAKS[3][0] * W, SUMY = groundY(SUMX);
-  const START = W * .15, END = SUMX;
-  // longueur de chemin pour une vitesse régulière
-  const samp = []; let L = 0;
-  for (let x = START; x <= END; x += 4) { const y = groundY(x); if (samp.length) L += Math.hypot(4, y - samp[samp.length - 1][1]); samp.push([x, y, L]); }
+  const noise = (n, w) => { const a = Array.from({length: n}, () => rnd() * 2 - 1); return x => { const q = Math.abs(x) / w, i = Math.floor(q) % (n - 1), f = q % 1; return a[i] * (1 - f) + a[i + 1] * f; }; };
+  const jag = noise(900, wide ? 11 : 8), jagB = noise(700, wide ? 16 : 11), jagC = noise(200, step * .45);
+  const near = x => { let d = 1e9; for (const X of xs) d = Math.min(d, Math.abs(x - X)); return Math.min(1, d / (step * .08)); };
+  const groundY = x => smoothY(x) + jag(x) * H * .007 * near(x);
+  const backY = x => BASE - H * .1 - (jagC(x) + 1) * H * .055 - jagB(x) * H * .008;
+  // versant éclairé de chaque sommet, à droite
+  const faces = xs.map((X, i) => {
+    let w = 0; while (w < half[i] * .6 && smoothY(X + w + 4) >= smoothY(X + w)) w += 4; // s'arrête au creux
+    const r = []; for (let k = 0; k <= 24; k++) { const x = X + w * k / 24; r.push([x, groundY(x)]); }
+    const [ex, ey] = r[r.length - 1], ty = r[0][1], hh = ey - ty;
+    [[.8, .99], [.6, .93], [.46, .84], [.34, .75], [.3, .58], [.19, .49], [.16, .31], [.06, .18]].forEach(([t, f]) => r.push([X + (ex - X) * t, ty + hh * f + 2]));
+    return r;
+  });
+  // sapins en silhouette, dans les creux
+  const trees = (y, gap, lo, h0) => { const l = []; for (let x = -W; x < WW + W; x += gap * (.35 + rnd() * 1.3)) if (y(x) > lo) l.push([x, h0 * (.55 + rnd() * .9)]); return l; };
+  const tA = trees(groundY, wide ? 26 : 20, BASE - H * .075, H * .04), tB = trees(backY, wide ? 15 : 11, 0, H * .026);
+  const fir = (x, y, h) => {
+    ctx.moveTo(x, y - h); for (let k = 1; k <= 4; k++) { ctx.lineTo(x + h * .062 * k, y - h * (1 - k * .24)); ctx.lineTo(x + h * .03 * k, y - h * (1.02 - k * .24)); }
+    ctx.lineTo(x + h * .03, y + 4); ctx.lineTo(x - h * .03, y + 4);
+    for (let k = 4; k >= 1; k--) { ctx.lineTo(x - h * .03 * k, y - h * (1.02 - k * .24)); ctx.lineTo(x - h * .062 * k, y - h * (1 - k * .24)); } ctx.closePath();
+  };
+  function ridge(y, list, col, from) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(from - 20, H * 1.4);
+    for (let x = from - 20; x <= from + W + 20; x += 3) ctx.lineTo(x, y(x)); ctx.lineTo(from + W + 20, H * 1.4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); for (const [x, h] of list) if (x > from - 40 && x < from + W + 40) fir(x, y(x), h); ctx.fill();
+  }
+
+  // ---------- Le ciel : le vrai relief des Alpilles ----------
+  const img = new Image(); let imgAt = 0; img.onload = () => { imgAt = performance.now(); if (still) frame(t0 + DUR); };
+  img.src = wide ? 'relief.jpg' : 'relief-ph.jpg';
+  const skyH = H * (wide ? .92 : 1.02);
+
+  // ---------- Le parcours, à vitesse régulière ----------
+  const START = xs[0] - step * .62, samp = []; let L = 0;
+  const pathY = x => (smoothY(x - 5) + smoothY(x) * 2 + smoothY(x + 5)) / 4;
+  for (let x = START; x <= SUMX; x += 3) { const y = x > SUMX - 5 ? smoothY(x) : pathY(x), q = samp[samp.length - 1]; if (q) L += Math.hypot(3, (y - q[1]) * .55); samp.push([x, y, L]); }
   const along = s => {
     const v = clamp(s, 0, 1) * L; let lo = 0, hi = samp.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (samp[m][2] < v) lo = m; else hi = m; }
     const a = samp[lo], b = samp[hi], f = (v - a[2]) / ((b[2] - a[2]) || 1);
-    return {x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, slope: Math.atan2(a[1] - b[1], b[0] - a[0])};
+    return {x: a[0] + 3 * f, y: a[1] + (b[1] - a[1]) * f, slope: Math.atan2(a[1] - b[1], 3)};
   };
 
-  const near = document.createElement('canvas'); near.width = WW * dpr; near.height = H * dpr;
-  (() => {
-    const c = near.getContext('2d'); c.scale(dpr, dpr);
-    c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= WW; x += 3) c.lineTo(x, groundY(x)); c.lineTo(WW, H); c.closePath();
-    const g = c.createLinearGradient(0, SUMY, 0, H); g.addColorStop(0, '#3c4396'); g.addColorStop(.45, '#282c63'); g.addColorStop(1, '#14162e');
-    c.fillStyle = g; c.fill(); c.save(); c.clip();
-    // versants : face au soleil (descente vers la droite) éclairée, l'autre à l'ombre
-    for (let x = 0; x <= WW; x += 2) {
-      const dy = groundY(x + 2) - groundY(x - 2);
-      const lit = clamp(dy / 3, -1, 1);
-      const gy = groundY(x);
-      const gr = c.createLinearGradient(0, gy, 0, gy + H * .3);
-      gr.addColorStop(0, lit > 0 ? `rgba(255,170,90,${lit * .30})` : `rgba(8,8,30,${-lit * .32})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = gr; c.fillRect(x - 1, gy, 2.2, H * .3);
+  function limb(a, m, b, w0, w1) {
+    const cx = 2 * m[0] - (a[0] + b[0]) / 2, cy = 2 * m[1] - (a[1] + b[1]) / 2, l = [], r = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12, u = 1 - t, x = u * u * a[0] + 2 * u * t * cx + t * t * b[0], y = u * u * a[1] + 2 * u * t * cy + t * t * b[1];
+      const dx = 2 * u * (cx - a[0]) + 2 * t * (b[0] - cx), dy = 2 * u * (cy - a[1]) + 2 * t * (b[1] - cy), n = Math.hypot(dx, dy) || 1, w = (w0 + (w1 - w0) * t) / 2;
+      l.push([x - dy / n * w, y + dx / n * w]); r.push([x + dy / n * w, y - dx / n * w]);
     }
-    // neige sur le dernier sommet
-    const sn = c.createLinearGradient(0, SUMY, 0, SUMY + H * .07); sn.addColorStop(0, 'rgba(248,250,252,.9)'); sn.addColorStop(1, 'rgba(248,250,252,0)');
-    c.fillStyle = sn; c.fillRect(SUMX - W * .25, SUMY - 4, W * .5, H * .07);
-    // rochers
-    for (let i = 0; i < 220; i++) { const x = rnd() * WW, y = groundY(x) + 14 + rnd() * H * .35; c.fillStyle = `rgba(0,0,0,${.1 + rnd() * .14})`; c.beginPath(); c.ellipse(x, y, 2 + rnd() * 7, 1 + rnd() * 3, 0, 0, 7); c.fill(); }
-    // sapins sur les pentes (pas sur le sentier)
-    for (let i = 0; i < 160; i++) {
-      const x = rnd() * WW, gy = groundY(x), y = gy + 18 + Math.pow(rnd(), 1.3) * H * .3;
-      if (gy < SUMY + H * .06) continue;
-      const h = 16 + rnd() * 18 + (y - gy) * .12;
-      c.fillStyle = `rgba(20,22,${48 + rnd() * 22 | 0},.95)`;
-      for (let k = 0; k < 3; k++) { const yy = y - k * h * .28; c.beginPath(); c.moveTo(x, yy - h * .55); c.lineTo(x - h * (.32 - k * .07), yy); c.lineTo(x + h * (.32 - k * .07), yy); c.fill(); }
-      c.fillStyle = 'rgba(255,170,90,.2)'; const ty = y - 2 * h * .28; c.beginPath(); c.moveTo(x, ty - h * .55); c.lineTo(x + h * .18, ty); c.lineTo(x, ty); c.fill();
-    }
-    c.restore();
-    // liseré lumineux sur toute la crête + sentier
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    for (let x = 3; x <= WW; x += 3) { const dy = groundY(x) - groundY(x - 3); c.strokeStyle = `rgba(255,195,130,${.25 + clamp(dy / 2, 0, 1) * .5})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 3, groundY(x - 3)); c.lineTo(x, groundY(x)); c.stroke(); }
-    c.setLineDash([3, 8]); c.strokeStyle = 'rgba(255,225,180,.75)'; c.lineWidth = 2;
-    c.beginPath(); for (let x = START; x <= END; x += 3) x === START ? c.moveTo(x, groundY(x) + 6) : c.lineTo(x, groundY(x) + 6); c.stroke(); c.setLineDash([]);
-  })();
-
-  // ---------- Plans lointains (plus ils sont loin, moins ils défilent) ----------
-  const FAR = [104, 148, 128], NEARC = [30, 72, 48], HAZE = [246, 190, 130];
-  const PAR = [.12, .25, .45];
-  function layer(k, n) {
-    const d = k / (n - 1), LWd = W + (WW - W) * PAR[k] + 20;
-    const oc = document.createElement('canvas'); oc.width = LWd * dpr; oc.height = H * dpr;
-    const c = oc.getContext('2d'); c.scale(dpr, dpr);
-    const ph = [rnd() * 6, rnd() * 6, rnd() * 6], pts = [], per = W * (1.3 + .3 * k);
-    const b0 = H * (.50 + d * .12), amp = H * (.16 + d * .06);
-    for (let x = 0; x <= LWd; x += 3) { const u = x / per * Math.PI * 2;
-      pts.push([x, b0 - amp * (.6 * (1 - Math.abs(Math.sin(u * .9 + ph[0]))) + .3 * (1 - Math.abs(Math.sin(u * 2.3 + ph[1]))) + .1 * Math.sin(u * 6 + ph[2]))]); }
-    const col = mix(mix(FAR, NEARC, d), HAZE, (1 - d) * .38);
-    c.beginPath(); c.moveTo(0, H); pts.forEach(p => c.lineTo(p[0], p[1])); c.lineTo(LWd, H); c.closePath();
-    const g = c.createLinearGradient(0, b0 - amp, 0, H); g.addColorStop(0, rgb(col)); g.addColorStop(1, rgb(mix(col, [20, 22, 50], .55)));
-    c.fillStyle = g; c.fill(); c.save(); c.clip();
-    if (d < .6) { const top = b0 - amp * .92, sg = c.createLinearGradient(0, top - amp * .1, 0, top + H * .05); sg.addColorStop(0, 'rgba(248,250,252,.85)'); sg.addColorStop(1, 'rgba(248,250,252,0)'); c.fillStyle = sg; c.fillRect(0, top - amp * .1, LWd, H * .07); }
-    const f = c.createLinearGradient(0, b0, 0, H); f.addColorStop(0, 'rgba(255,214,170,0)'); f.addColorStop(1, `rgba(255,214,170,${.3 * (1 - d)})`);
-    c.fillStyle = f; c.fillRect(0, 0, LWd, H); c.restore();
-    c.lineWidth = 1.5; c.lineCap = 'round';
-    for (let i = 1; i < pts.length; i++) { const dy = pts[i][1] - pts[i - 1][1]; if (dy <= 0) continue;
-      c.strokeStyle = `rgba(255,190,120,${Math.min(.7, dy / 2) * (.3 + .4 * (1 - d))})`; c.beginPath(); c.moveTo(pts[i - 1][0], pts[i - 1][1]); c.lineTo(pts[i][0], pts[i][1]); c.stroke(); }
-    return oc;
+    ctx.beginPath(); l.concat(r.reverse()).forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
   }
-  const NL = 3, layers = []; for (let k = 0; k < NL; k++) layers.push(layer(k, NL));
-
-  const parts = Array.from({length: 60}, () => ({x: rnd() * W, y: rnd() * H, z: .3 + rnd() * .7, r: .6 + rnd() * 1.6, ph: rnd() * 6}));
-  const stars = Array.from({length: 45}, () => ({x: rnd() * W, y: rnd() * H * .5, r: .4 + rnd() * 1.1, ph: rnd() * 6}));
-
-  function taper(a, m, b, w0, w1, col) {
-    const cx = 2 * m[0] - (a[0] + b[0]) / 2, cy = 2 * m[1] - (a[1] + b[1]) / 2;
-    const Lp = [], Rp = [], N = 14;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, u = 1 - t;
-      const x = u * u * a[0] + 2 * u * t * cx + t * t * b[0], y = u * u * a[1] + 2 * u * t * cy + t * t * b[1];
-      const dx = 2 * u * (cx - a[0]) + 2 * t * (b[0] - cx), dy = 2 * u * (cy - a[1]) + 2 * t * (b[1] - cy), l = Math.hypot(dx, dy) || 1;
-      const w = (w0 + (w1 - w0) * t) * (1 + .35 * Math.sin(Math.PI * t)) / 2;
-      Lp.push([x - dy / l * w, y + dx / l * w]); Rp.push([x + dy / l * w, y - dx / l * w]);
-    }
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(Lp[0][0], Lp[0][1]);
-    Lp.forEach(p => ctx.lineTo(p[0], p[1])); for (let i = Rp.length - 1; i >= 0; i--) ctx.lineTo(Rp[i][0], Rp[i][1]);
-    ctx.closePath(); ctx.fill();
-  }
-  const P = (o, ang, len) => [o[0] + Math.sin(ang) * len, o[1] + Math.cos(ang) * len];
-  function runner(x, y, dir, ph, sc, slope) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 1, 15 * sc, 3 * sc, 0, 0, 7); ctx.fill();
-    ctx.scale(dir * sc, sc); ctx.rotate(-slope * .2);
-    const bob = -Math.abs(Math.cos(ph)) * 2.2;
-    const hip = [0, -24 + bob], sh = [9.5, -41 + bob], head = [17, -49 + bob];
-    const leg = (p, col) => {
-      const th = .75 * Math.sin(p), kb = .25 + 1.35 * Math.max(0, Math.sin(p - 1.2));
-      const knee = P(hip, th, 12.5), foot = P(knee, th - kb, 13);
-      taper(hip, knee, foot, 6.5, .8, col);
-    };
-    const arm = (p, col) => {
-      const ua = -1.05 * Math.sin(p), elbow = P(sh, ua, 10.5), hand = P(elbow, ua + 1.6, 10);
-      taper(sh, elbow, hand, 5.6, .7, col);
-    };
-    const back = 'rgba(200,214,226,.95)', front = '#ffffff';
-    arm(ph, back); leg(ph + Math.PI, back);
-    taper([hip[0] - 1.5, hip[1] + 1.5], [3.5, -32 + bob], sh, 3.5, 8, front);
-    leg(ph, front); arm(ph + Math.PI, front);
-    ctx.fillStyle = front; ctx.beginPath(); ctx.arc(head[0], head[1], 6, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(251,146,60,.9)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(head[0], head[1], 6, -1.3, .9); ctx.stroke();
+  const pt = (o, a, n) => [o[0] + Math.sin(a) * n, o[1] + Math.cos(a) * n];
+  function runner(x, y, ph, s, slope, stop) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(-clamp(slope, -.9, .9) * .22 * (1 - stop));
+    const amp = 1 - stop, bob = -Math.abs(Math.cos(ph)) * 2.2 * amp, lean = 1 - stop * .9;
+    const hip = [0, -25 + bob], sh = [8 * lean, -43 + bob], head = [13.5 * lean, -52.5 + bob];
+    const ang = (p, k) => [.8 * Math.sin(p) * amp + k * .16 * stop, (.2 + 1.4 * Math.max(0, Math.sin(p - 1.2))) * amp];
+    // le pied d'appui touche le sol
+    const low = (p, k) => { const [th, kb] = ang(p, k); return hip[1] + 13 * Math.cos(th) + 13 * Math.cos(th - kb); };
+    ctx.translate(0, -Math.max(low(ph, 1), low(ph + Math.PI, -1)) * .85);
+    const leg = (p, k) => { const [th, kb] = ang(p, k), kn = pt(hip, th, 13), ft = pt(kn, th - kb, 13); limb(hip, kn, ft, 7, 2.6); limb(ft, [ft[0] + 2.4, ft[1] + .4], [ft[0] + 5, ft[1] + .6], 2.6, 1.6); };
+    // bras levés à l'arrivée
+    const arm = (p, k) => { const ua = -1.05 * Math.sin(p) * amp + k * 2.5 * stop, el = pt(sh, ua, 10), hd = pt(el, ua + 1.6 * amp + k * .25 * stop, 10); limb(sh, el, hd, 4.4, 2); };
+    ctx.fillStyle = '#b9b5a6'; arm(ph, -1); leg(ph + Math.PI, -1);
+    ctx.fillStyle = ORANGE; limb([hip[0] - .5, hip[1] + 2], [4 * lean, -34 + bob], [sh[0], sh[1] - 2], 6.5, 9);
+    ctx.fillStyle = CREAM; leg(ph, 1); arm(ph + Math.PI, 1);
+    ctx.beginPath(); ctx.arc(head[0], head[1], 5.4, 0, 7); ctx.fill();
     ctx.restore();
   }
 
   // ---------- Boucle ----------
-  const t0 = performance.now(); let raf, ended = false;
+  // départ et arrivée en douceur, vitesse constante entre les deux
+  const ease = k => { const a = .08, b = .14, v = 1 / (1 - a / 2 - b / 2); return k < a ? v * k * k / (2 * a) : k > 1 - b ? 1 - v * (1 - k) * (1 - k) / (2 * b) : v * (k - a / 2); };
+  const t0 = performance.now(); let raf, ended = false, frozen = false;
+  const big = wide ? 40 : 27, small = wide ? 24 : 18;
   function frame(now) {
-    const T = (now - t0) / DUR, t = clamp(T, 0, 1);
-    const k = clamp(t / .86, 0, 1);
-    const prog = k < .06 ? k * k / .12 : k > .94 ? 1 - (1 - k) * (1 - k) / .12 : (k - .03) / .94;
-    const r = along(prog);
-    const camX = clamp(r.x - W * .40, 0, WW - W);
-    const camY = (r.y - H * .64) * .25;     // léger mouvement vertical
-    const e = smooth(t);
+    const T = clamp((now - t0) / DUR, 0, 1), k = still ? 1 : clamp(T / .8, 0, 1), stop = still ? 1 : clamp((T - .78) / .08, 0, 1);
+    const r = along(ease(k));
+    const at = wide ? .4 + .24 * smooth(k) : .5, camX = r.x - W * at, camY = Math.min(0, (r.y - H * .62) * .3), e = smooth(clamp(T * 1.25, 0, 1));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, rgb(mix([12, 13, 34], [56, 62, 120], e)));
-    sky.addColorStop(.45, rgb(mix([34, 36, 80], [186, 118, 140], e)));
-    sky.addColorStop(.75, rgb(mix([70, 72, 120], [250, 205, 170], e)));
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    stars.forEach(s => { ctx.fillStyle = `rgba(255,255,255,${(1 - e) * (.4 + .6 * Math.abs(Math.sin(now / 600 + s.ph)))})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
-    // soleil (très loin : défile à peine)
-    const sunX = W * (.85 - .25 * (camX / (WW - W))), sunY = H * (.66 - .36 * e);
-    const halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * .55);
-    halo.addColorStop(0, 'rgba(255,244,214,.95)'); halo.addColorStop(.08, 'rgba(255,214,150,.7)'); halo.addColorStop(.35, 'rgba(251,146,60,.2)'); halo.addColorStop(1, 'rgba(251,146,60,0)');
-    ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(sunX, sunY); ctx.rotate(now / 9000);
-    for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI * 2 / 14); ctx.fillStyle = `rgba(255,200,140,${.035 * e})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(H, -H * .05); ctx.lineTo(H, H * .05); ctx.fill(); }
-    ctx.restore();
-    layers.forEach((lc, i) => {
-      const px = -camX * PAR[i], py = -camY * PAR[i] + H * .04;
-      ctx.drawImage(lc, px, py, lc.width / dpr, H);
-      const fy = H * (.56 + i * .07) + py;
-      const fg = ctx.createLinearGradient(0, fy - 30, 0, fy + 60); fg.addColorStop(0, 'rgba(255,220,180,0)'); fg.addColorStop(.5, `rgba(255,220,180,${.09 + .06 * e})`); fg.addColorStop(1, 'rgba(255,220,180,0)');
-      ctx.fillStyle = fg; ctx.fillRect(-W * .1 + Math.sin(now / 2000 + i) * 20, fy - 30, W * 1.2, 90);
+    const g = ctx.createLinearGradient(0, 0, 0, H * .6); g.addColorStop(0, '#3e504c'); g.addColorStop(1, '#8b8f80'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (imgAt) {
+      const s = Math.max(W * 1.12 / img.width, skyH / img.height), iw = img.width * s, ih = img.height * s;
+      ctx.drawImage(img, -(iw - W) * (.35 + .5 * k), -(ih - skyH) * .3 - camY * .15, iw, ih);
+    }
+    // la nuit se lève
+    ctx.fillStyle = `rgba(13,21,16,${.86 * (1 - e)})`; ctx.fillRect(0, 0, W, H);
+    const sh = ctx.createLinearGradient(0, 0, wide ? W * .75 : 0, wide ? 0 : H * .5); sh.addColorStop(0, `rgba(19,31,21,${wide ? .66 : .5})`); sh.addColorStop(1, 'rgba(19,31,21,0)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(-camX * .45, -camY * .5); ridge(backY, tB, '#202e25', camX * .45); ctx.restore();
+    ctx.translate(-camX, -camY); ridge(groundY, tA, DARK, camX);
+    faces.forEach((f, i) => {
+      if (xs[i] < camX - step || xs[i] > camX + W + step) return;
+      const on = i === xs.length - 1 ? stop : clamp((r.x - xs[i]) / (step * .12), 0, 1);
+      ctx.beginPath(); f.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+      ctx.fillStyle = '#2b352d'; ctx.fill(); if (on) { ctx.globalAlpha = on; ctx.fillStyle = '#a85218'; ctx.fill(); ctx.globalAlpha = 1; }
     });
-    ctx.translate(-camX, -camY);
-    // ne dessiner que la partie visible du premier plan
-    ctx.drawImage(near, camX * dpr, 0, W * dpr, H * dpr, camX, 0, W, H);
-    runner(r.x, r.y, 1, now / 60, (W / 400) * 1.25, r.slope);
-    if (t > .86) { const f = clamp((t - .86) / .07, 0, 1), fx = SUMX + 16, fy = SUMY + 2;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 40 * f); ctx.stroke();
-      ctx.fillStyle = '#fb923c'; const wv = Math.sin(now / 120) * 2; ctx.beginPath(); ctx.moveTo(fx + 1, fy - 40 * f); ctx.lineTo(fx + 25 * f, fy - 33 * f + wv); ctx.lineTo(fx + 1, fy - 26 * f); ctx.fill(); }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'lighter';
-    parts.forEach(p => { const x = ((p.x - camX * p.z * 1.2) % W + W) % W, y = ((p.y - now / 50 * p.z) % H + H) % H;
-      ctx.fillStyle = `rgba(255,210,150,${.2 + .35 * Math.abs(Math.sin(now / 500 + p.ph))})`; ctx.beginPath(); ctx.arc(x, y, p.r * (1 + p.z), 0, 7); ctx.fill(); });
-    ctx.globalCompositeOperation = 'source-over';
-    const vg = ctx.createRadialGradient(W / 2, H * .5, H * .25, W / 2, H * .5, H * .85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.42)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    if (T >= 1) return finish();
-    raf = requestAnimationFrame(frame);
+    // trace laissée derrière lui
+    ctx.strokeStyle = ORANGE; ctx.lineWidth = wide ? 4 : 3; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); let first = true;
+    for (const q of samp) { if (q[0] > r.x) break; if (q[0] < camX - 10) continue; first ? ctx.moveTo(q[0], q[1]) : ctx.lineTo(q[0], q[1]); first = false; } ctx.lineTo(r.x, r.y); ctx.stroke();
+    const rs = wide ? 1.35 : 1;
+    runner(r.x, r.y - 1, (r.x - START) / (wide ? 20 : 15), rs, r.slope, stop);
+    ctx.textAlign = 'center';
+    P.forEach((p, i) => {
+      const last = i === xs.length - 1, d = Math.abs(r.x - xs[i]) / step, y = groundY(xs[i]);
+      if (!p.m || d > 2.2 || (last && !stop)) return;
+      // laisse passer le coureur : le chiffre s'efface quand il est dessus
+      const a = last ? stop : clamp((d - .1) / .14, 0, 1) * .9 * (r.x > xs[i] ? clamp((1 - d) / .3, 0, 1) : 1);
+      ctx.globalAlpha = a; ctx.fillStyle = CREAM; ctx.font = `${last ? 800 : 600} ${last ? big : small}px "Barlow Condensed","Arial Narrow",sans-serif`;
+      ctx.fillText(p.m + ' m', xs[i], y - (last ? 74 * rs + 8 : 14)); ctx.globalAlpha = 1;
+    });
+    if (frozen) return;
+    if (T >= 1 && !still) return finish();
+    if (!still) raf = requestAnimationFrame(frame);
   }
   function finish() { if (ended) return; ended = true; cancelAnimationFrame(raf); onEnd && onEnd(); }
-  raf = requestAnimationFrame(frame);
+  if (still) { frame(t0 + DUR); setTimeout(finish, DUR); } else raf = requestAnimationFrame(frame);
+  finish.at = p => { frozen = true; cancelAnimationFrame(raf); frame(t0 + p * DUR); }; // image fixe, pour les contrôles
   return finish;
 }
