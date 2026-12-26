@@ -40,7 +40,7 @@ function splash3d(host, onEnd) {
   (() => {
     const c = near.getContext('2d'); c.scale(dpr, dpr);
     c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= WW; x += 3) c.lineTo(x, groundY(x)); c.lineTo(WW, H); c.closePath();
-    const g = c.createLinearGradient(0, SUMY, 0, H); g.addColorStop(0, '#1d5a36'); g.addColorStop(.45, '#123f25'); g.addColorStop(1, '#05160c');
+    const g = c.createLinearGradient(0, SUMY, 0, H); g.addColorStop(0, '#3c4396'); g.addColorStop(.45, '#282c63'); g.addColorStop(1, '#14162e');
     c.fillStyle = g; c.fill(); c.save(); c.clip();
     // versants : face au soleil (descente vers la droite) éclairée, l'autre à l'ombre
     for (let x = 0; x <= WW; x += 2) {
@@ -48,7 +48,7 @@ function splash3d(host, onEnd) {
       const lit = clamp(dy / 3, -1, 1);
       const gy = groundY(x);
       const gr = c.createLinearGradient(0, gy, 0, gy + H * .3);
-      gr.addColorStop(0, lit > 0 ? `rgba(255,170,90,${lit * .30})` : `rgba(0,10,5,${-lit * .32})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      gr.addColorStop(0, lit > 0 ? `rgba(255,170,90,${lit * .30})` : `rgba(8,8,30,${-lit * .32})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = gr; c.fillRect(x - 1, gy, 2.2, H * .3);
     }
     // neige sur le dernier sommet
@@ -61,7 +61,7 @@ function splash3d(host, onEnd) {
       const x = rnd() * WW, gy = groundY(x), y = gy + 18 + Math.pow(rnd(), 1.3) * H * .3;
       if (gy < SUMY + H * .06) continue;
       const h = 16 + rnd() * 18 + (y - gy) * .12;
-      c.fillStyle = `rgba(4,${28 + rnd() * 22 | 0},15,.95)`;
+      c.fillStyle = `rgba(20,22,${48 + rnd() * 22 | 0},.95)`;
       for (let k = 0; k < 3; k++) { const yy = y - k * h * .28; c.beginPath(); c.moveTo(x, yy - h * .55); c.lineTo(x - h * (.32 - k * .07), yy); c.lineTo(x + h * (.32 - k * .07), yy); c.fill(); }
       c.fillStyle = 'rgba(255,170,90,.2)'; const ty = y - 2 * h * .28; c.beginPath(); c.moveTo(x, ty - h * .55); c.lineTo(x + h * .18, ty); c.lineTo(x, ty); c.fill();
     }
@@ -86,7 +86,7 @@ function splash3d(host, onEnd) {
       pts.push([x, b0 - amp * (.6 * (1 - Math.abs(Math.sin(u * .9 + ph[0]))) + .3 * (1 - Math.abs(Math.sin(u * 2.3 + ph[1]))) + .1 * Math.sin(u * 6 + ph[2]))]); }
     const col = mix(mix(FAR, NEARC, d), HAZE, (1 - d) * .38);
     c.beginPath(); c.moveTo(0, H); pts.forEach(p => c.lineTo(p[0], p[1])); c.lineTo(LWd, H); c.closePath();
-    const g = c.createLinearGradient(0, b0 - amp, 0, H); g.addColorStop(0, rgb(col)); g.addColorStop(1, rgb(mix(col, [10, 32, 20], .55)));
+    const g = c.createLinearGradient(0, b0 - amp, 0, H); g.addColorStop(0, rgb(col)); g.addColorStop(1, rgb(mix(col, [20, 22, 50], .55)));
     c.fillStyle = g; c.fill(); c.save(); c.clip();
     if (d < .6) { const top = b0 - amp * .92, sg = c.createLinearGradient(0, top - amp * .1, 0, top + H * .05); sg.addColorStop(0, 'rgba(248,250,252,.85)'); sg.addColorStop(1, 'rgba(248,250,252,0)'); c.fillStyle = sg; c.fillRect(0, top - amp * .1, LWd, H * .07); }
     const f = c.createLinearGradient(0, b0, 0, H); f.addColorStop(0, 'rgba(255,214,170,0)'); f.addColorStop(1, `rgba(255,214,170,${.3 * (1 - d)})`);
@@ -152,9 +152,9 @@ function splash3d(host, onEnd) {
     const e = smooth(t);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, rgb(mix([6, 20, 14], [24, 60, 46], e)));
-    sky.addColorStop(.45, rgb(mix([18, 54, 36], [214, 120, 60], e)));
-    sky.addColorStop(.75, rgb(mix([50, 74, 48], [252, 196, 120], e)));
+    sky.addColorStop(0, rgb(mix([12, 13, 34], [56, 62, 120], e)));
+    sky.addColorStop(.45, rgb(mix([34, 36, 80], [186, 118, 140], e)));
+    sky.addColorStop(.75, rgb(mix([70, 72, 120], [250, 205, 170], e)));
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     stars.forEach(s => { ctx.fillStyle = `rgba(255,255,255,${(1 - e) * (.4 + .6 * Math.abs(Math.sin(now / 600 + s.ph)))})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
     // soleil (très loin : défile à peine)
