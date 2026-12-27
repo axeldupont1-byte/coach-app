@@ -1,8 +1,8 @@
 'use strict';
-/* Réglages de la version « ami » : aucune donnée personnelle. Même format que ../profil.js. */
+/* Réglages de la version « Côme » : aucune donnée personnelle. Même format que ../profil.js. */
 const PROFIL = {
-  prefixe: 'ami:',
-  cache: 'coach-ami-v',
+  prefixe: 'come:',
+  cache: 'coach-come-v',
   base: '../',
   course: null,         // la course vient uniquement d'Intervals.icu
   courseCourt: null,

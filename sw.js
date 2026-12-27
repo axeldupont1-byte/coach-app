@@ -1,6 +1,6 @@
 // Cache de l'interface seulement. Les données Intervals.icu ne passent jamais par ce cache.
 // Réseau d'abord, sans cache HTTP, pour que chaque mise à jour arrive dès l'ouverture.
-// Partagé avec ami/, qui règle self.VERSION_APP avant de charger ce fichier : chaque version a son propre cache.
+// Partagé avec come/, qui règle self.VERSION_APP avant de charger ce fichier : chaque version a son propre cache.
 const V = self.VERSION_APP || {cache: 'coach-v', base: './'};
 const CACHE = V.cache + '21';
 const PROPRES = ['./', './index.html', './manifest.webmanifest', './profil.js?v=21'];
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   if (url.pathname.endsWith('version.json')) return; // toujours en direct
-  if (!self.VERSION_APP && url.pathname.startsWith(new URL('./ami/', self.location).pathname)) return; // l'autre version a son propre cache
+  if (!self.VERSION_APP && url.pathname.startsWith(new URL('./come/', self.location).pathname)) return; // l'autre version a son propre cache
   e.respondWith(
     fetch(e.request.url, {cache: 'no-store', credentials: 'same-origin'}).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }

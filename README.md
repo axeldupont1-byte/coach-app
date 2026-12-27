@@ -10,11 +10,11 @@ App web installable (PWA) qui affiche le plan d'entraînement, la forme et les r
 
 ## Deux versions, un seul code
 
-- `/` : la version d'origine (Garmin). `/ami/` : une version neutre pour une autre personne (Coros), avec sa propre clé Intervals.icu et sa propre clé Claude.
-- Ce qui change d'une version à l'autre est dans `profil.js` et `ami/profil.js` (course, lieux, montre, consignes du coach). Tout le reste est commun : une correction profite aux deux.
+- `/` : la version d'origine (Garmin). `/come/` : la version « Côme », neutre (Coros), avec sa propre clé Intervals.icu et sa propre clé Claude.
+- Ce qui change d'une version à l'autre est dans `profil.js` et `come/profil.js` (course, lieux, montre, consignes du coach). Tout le reste est commun : une correction profite aux deux.
 - Chaque version a son stockage (`prefixe`), son cache et son service worker : elles ne se mélangent pas, même sur le même téléphone.
-- À chaque mise à jour : `APP_VERSION` (`app.js`), `version.json`, et le numéro `?v=` dans `index.html`, `ami/index.html`, `sw.js` et `ami/sw.js`.
-- Dans `ami/`, les valeurs viennent d'Intervals.icu et pas du fichier .fit : la lecture directe n'a été vérifiée qu'avec Garmin.
+- À chaque mise à jour : `APP_VERSION` (`app.js`), `version.json`, et le numéro `?v=` dans `index.html`, `come/index.html`, `sw.js` et `come/sw.js`.
+- Dans `come/`, les valeurs viennent d'Intervals.icu et pas du fichier .fit : la lecture directe n'a été vérifiée qu'avec Garmin.
 
 ## Crédit
 

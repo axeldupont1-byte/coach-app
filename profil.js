@@ -1,5 +1,5 @@
 'use strict';
-/* Réglages propres à cette version de l'app. Le reste du code est commun avec ami/ : tout ce qui est
+/* Réglages propres à cette version de l'app. Le reste du code est commun avec come/ : tout ce qui est
    personnel (course, lieux, montre) se règle ici, jamais dans les autres fichiers.
    Aucune clé ici : elles sont saisies dans l'app et restent sur le téléphone. */
 const PROFIL = {
