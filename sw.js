@@ -1,7 +1,7 @@
 // Cache de l'interface seulement. Les données Intervals.icu ne passent jamais par ce cache.
 // Réseau d'abord, sans cache HTTP, pour que chaque mise à jour arrive dès l'ouverture.
-const CACHE = 'coach-v19';
-const SHELL = ['./', './index.html', './app.css?v=19', './terrain.css?v=19', './app.js?v=19', './sommets.js?v=19', './fonts/barlow-condensed-latin-600-normal.woff2', './fonts/barlow-condensed-latin-700-normal.woff2', './fonts/barlow-condensed-latin-800-normal.woff2', './fonts/barlow-latin-400-normal.woff2', './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-600-normal.woff2', './fonts/barlow-latin-700-normal.woff2', './fonts/ibm-plex-mono-latin-500-normal.woff2', './relief.jpg', './relief-ph.jpg', './biblio.js?v=19', './extras.js?v=19', './son.js?v=19', './haptique.js?v=19', './details.js?v=19', './chat.js?v=19', './gpx.js?v=19', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'coach-v20';
+const SHELL = ['./', './index.html', './app.css?v=20', './terrain.css?v=20', './app.js?v=20', './sommets.js?v=20', './fonts/barlow-condensed-latin-600-normal.woff2', './fonts/barlow-condensed-latin-700-normal.woff2', './fonts/barlow-condensed-latin-800-normal.woff2', './fonts/barlow-latin-400-normal.woff2', './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-600-normal.woff2', './fonts/barlow-latin-700-normal.woff2', './fonts/ibm-plex-mono-latin-500-normal.woff2', './relief.jpg', './relief-ph.jpg', './biblio.js?v=20', './garmin.js?v=20', './extras.js?v=20', './son.js?v=20', './haptique.js?v=20', './details.js?v=20', './chat.js?v=20', './gpx.js?v=20', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

@@ -93,6 +93,7 @@ async function load() {
       api('/athlete/0').catch(() => null),
     ]);
     D = {events: events || [], wellness: wellness || [], activities: activities || [], athlete: athlete ? {sportSettings: athlete.sportSettings || []} : null, at: Date.now()};
+    garminApplyAll(D.activities);
     try { LS.set('cache', D); } catch (e) {} // mémoire pleine : on affiche quand même
   } catch (e) {
     D = D || {events: [], wellness: [], activities: [], at: 0};
@@ -101,6 +102,7 @@ async function load() {
   loading = false;
   render();
   loadMeteo();
+  garminSync();
 }
 
 const workouts = () => (D?.events || []).filter(e => e.category === 'WORKOUT').sort((a, b) => dOf(a).localeCompare(dOf(b)));
@@ -524,6 +526,8 @@ function chartWeeks() {
 function actIcon(a) { return a.type === 'WeightTraining' ? TYPES.salle : isRun(a) ? ((a.total_elevation_gain || 0) > 300 ? TYPES.sl : TYPES.ef) : TYPES.note; }
 
 // ---------- Analyse automatique d'une séance (calculée sur le téléphone dès que l'activité est dans Intervals) ----------
+const durExact = sec => { const t = Math.round(sec), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60); return h ? `${h}:${pad(m)}:${pad(t % 60)}` : `${m}:${pad(t % 60)}`; };
+const dec1 = v => Number(v).toFixed(1).replace('.', ',');
 const paceStr = s => { const t = Math.round(s); return `${Math.floor(t / 60)}:${pad(t % 60)}/km`; };
 const paceOf = a => a.distance > 500 && a.moving_time ? a.moving_time / (a.distance / 1000) : null;
 function autoAnalysis(a) {
@@ -572,24 +576,30 @@ function repeatBugHTML() {
 }
 
 // ---------- Détail d'une activité : tracé GPS, altitude, cardio, zones ----------
+function statsHTML(a) {
+  const g = a.g, pace = a.distance && a.moving_time && isRun(a) ? paceStr(a.moving_time / (a.distance / 1000)) : '';
+  const stats = [
+    ['Durée', g ? durExact(a.moving_time) : dur(a.moving_time), 'dur'], ['Distance', g && a.distance ? (a.distance / 1000).toFixed(2).replace('.', ',') + ' km' : km(a.distance), 'dist'], ['D+', a.total_elevation_gain ? Math.round(a.total_elevation_gain) + ' m' : '', 'dp'], ['Allure', pace, 'pace'],
+    ['FC moy.', a.average_heartrate ? Math.round(a.average_heartrate) + ' bpm' : '', 'hr'], ['FC max', a.max_heartrate ? Math.round(a.max_heartrate) + ' bpm' : '', 'hrmax'],
+    ['Cadence', a.average_cadence ? Math.round(a.average_cadence * (a.average_cadence < 120 ? 2 : 1)) + ' ppm' : '', 'cad'], ['Calories', a.calories ? Math.round(a.calories) + ' kcal' : '', 'cal'],
+    ['Charge Garmin', g?.load ? Math.round(g.load) : '', 'gload'], ['Effet aérobie', g?.te != null ? dec1(g.te) : '', 'te'], ['Effet anaérobie', g?.tea != null ? dec1(g.tea) : '', 'tea'],
+    [g ? 'Charge Intervals' : 'Charge', a.icu_training_load || '', 'load'], ['RPE', a.icu_rpe || '', 'rpe'],
+  ].filter(s => s[1]);
+  return `<div class="statgrid">${stats.map(s => `<div class="stat"${sk(`act:${s[2]}:${a.id}`)}><b>${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join('')}</div>
+    <div class="muted tiny" style="margin-top:6px">${g ? 'Valeurs exactes de ta montre Garmin.' : 'Valeurs calculées par Intervals.icu.'}</div>`;
+}
 async function openActivity(id) {
   const a = (D?.activities || []).find(x => String(x.id) === String(id)); if (!a) return;
   const planned = evOn(dOf(a)).filter(e => isGym(e) === (a.type === 'WeightTraining'))[0];
-  const pace = a.distance && a.moving_time && isRun(a) ? (() => { const s = a.moving_time / (a.distance / 1000); return `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}/km`; })() : '';
-  const stats = [
-    ['Durée', dur(a.moving_time), 'dur'], ['Distance', km(a.distance), 'dist'], ['D+', a.total_elevation_gain ? Math.round(a.total_elevation_gain) + ' m' : '', 'dp'], ['Allure', pace, 'pace'],
-    ['FC moy.', a.average_heartrate ? Math.round(a.average_heartrate) + ' bpm' : '', 'hr'], ['FC max', a.max_heartrate ? Math.round(a.max_heartrate) + ' bpm' : '', 'hrmax'],
-    ['Cadence', a.average_cadence ? Math.round(a.average_cadence * (a.average_cadence < 120 ? 2 : 1)) + ' ppm' : '', 'cad'], ['Calories', a.calories ? Math.round(a.calories) + ' kcal' : '', 'cal'],
-    ['Charge', a.icu_training_load || '', 'load'], ['RPE', a.icu_rpe || '', 'rpe'],
-  ].filter(s => s[1]);
   const rs = runSettings();
   const zt = zoneTimes([a], rs); const zTot = zt.reduce((x, y) => x + y, 0);
   openSheet(`<div class="h2">${esc(a.name || 'Activité')}</div><div class="muted small">${esc(dayLabel(dOf(a)))}${planned ? ' · prévu : ' + esc(planned.name) : ''}</div>
     ${a.type === 'WeightTraining' ? '' : `<div class="map" id="map"><div class="muted small" style="padding:16px">Chargement du tracé…</div></div><div class="elev" id="elev"></div>`}
-    <div class="statgrid">${stats.map(s => `<div class="stat"${sk(`act:${s[2]}:${a.id}`)}><b>${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join('')}</div>
+    <div id="stats" data-id="${esc(a.id)}">${statsHTML(a)}</div>
     ${zTot ? `<div class="card"${sk('zones')} style="margin-top:12px"><div class="k">Zones cardio</div><div class="zwrap">${donut(zt.map((v, i) => ({v, c: ZONE_COL[i]})), Math.round((zt[0] + zt[1]) / zTot * 100) + '%', 'facile')}<div class="zlist">${zt.map((v, i) => `<div class="zrow"><i style="background:${ZONE_COL[i]}"></i><span>${ZONE_NOM[i]}</span><b>${Math.round(v / zTot * 100)}%</b><em>${dur(v) || '0'}</em></div>`).join('')}</div></div></div>` : ''}
     ${autoHTML(a, false)}
     <div id="hrc"></div>`);
+  if (garminTodo(a)) garminRead(a).then(ok => { const s = $('#stats'); if (ok && s?.dataset.id === String(a.id)) s.innerHTML = statsHTML(a); });
   if (a.type === 'WeightTraining') return;
   try {
     const st = await api(`/activity/${encodeURIComponent(a.id)}/streams.json?types=latlng,altitude,distance,heartrate`);
@@ -668,7 +678,7 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '6.4';
+const APP_VERSION = '6.5';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
@@ -735,7 +745,7 @@ function settingsSheet() {
     <div class="card"><div class="k">Application</div>
     <div class="vrow"><img src="icon-192.png" alt="" width="56" height="56" style="border-radius:13px"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div>
     <div class="muted tiny" style="margin-top:10px">Logo : le Cervin, d'après une photo de William Beckwith (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrée et recolorée.</div></div>
-    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise le bouton « Coach ».</div>`);
+    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Les chiffres de tes séances viennent du fichier de ta montre Garmin, sans passer par ton Mac. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise le bouton « Coach ».</div>`);
 }
 async function saveKey() {
   const v = $('#key').value.trim(); if (!v) return;
@@ -834,7 +844,7 @@ document.addEventListener('click', e => {
   if (a === 'son') { const o = SON.toggle(); $('#sonLab').textContent = o ? 'Activés' : 'Coupés'; $('#sonBtn').textContent = o ? 'Couper' : 'Activer'; return; }
   if (a === 'sonpack') { SON.choose(el.dataset.p); document.querySelectorAll('#sonPacks .chip').forEach(c => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); }); $('#sonLab').textContent = 'Activés'; $('#sonBtn').textContent = 'Couper'; return; }
   if (a === 'intro') return splash(true);
-  if (a === 'forget') { localStorage.removeItem('icu_key'); localStorage.removeItem('cache'); D = null; closeSheet(); return render(); }
+  if (a === 'forget') { localStorage.removeItem('icu_key'); localStorage.removeItem('cache'); localStorage.removeItem('garmin'); GARMIN = {}; D = null; closeSheet(); return render(); }
   if (a) return openActivity(a);
 });
 $('#refresh').addEventListener('click', load);

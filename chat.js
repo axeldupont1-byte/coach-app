@@ -90,7 +90,7 @@ const chatMemo = () => LS.get('coach_memo', []);
 function actLine(a) {
   const p = isRun(a) ? paceOf(a) : null;
   return [a.id, dayLabel(dOf(a)) + ' ' + dOf(a).slice(0, 4), a.name || a.type, a.type, dur(a.moving_time), km(a.distance), a.total_elevation_gain ? Math.round(a.total_elevation_gain) + ' D+' : '', p ? paceStr(p) : '',
-    a.average_heartrate ? `FC ${Math.round(a.average_heartrate)}${a.max_heartrate ? '/' + Math.round(a.max_heartrate) : ''}` : '', a.icu_training_load ? 'charge ' + a.icu_training_load : '', a.icu_rpe ? 'RPE ' + a.icu_rpe : ''].filter(Boolean).join(' | ');
+    a.average_heartrate ? `FC ${Math.round(a.average_heartrate)}${a.max_heartrate ? '/' + Math.round(a.max_heartrate) : ''}` : '', a.icu_training_load ? 'charge ' + a.icu_training_load : '', a.g?.load ? `Garmin : charge ${Math.round(a.g.load)}${a.g.te != null ? `, effet aérobie ${a.g.te}, anaérobie ${a.g.tea ?? 0}` : ''}` : '', a.icu_rpe ? 'RPE ' + a.icu_rpe : ''].filter(Boolean).join(' | ');
 }
 function planLines(events, full) {
   const seen = {};
