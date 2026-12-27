@@ -18,11 +18,12 @@ function meteoPlace() {
   const l = lieu();
   if (l && l.id !== 'autre' && LIEUX[l.id]) return {lat: LIEUX[l.id].lat, lng: LIEUX[l.id].lng, nom: LIEUX[l.id].nom};
   if (l && l.geo) return {lat: l.geo[0], lng: l.geo[1], nom: 'ta position'};
-  return {lat: LIEUX.lyon.lat, lng: LIEUX.lyon.lng, nom: 'Lyon (par défaut)'};
+  const d = LIEUX[PROFIL.lieuDefaut];
+  return d ? {lat: d.lat, lng: d.lng, nom: d.nom + ' (par défaut)'} : null; // pas de lieu connu : pas de météo
 }
-let METEO = (() => { try { return JSON.parse(localStorage.getItem('meteo')); } catch (x) { return null; } })();
+let METEO = (() => { try { return JSON.parse(STORE.getItem('meteo')); } catch (x) { return null; } })();
 async function loadMeteo(force) {
-  const p = meteoPlace(); const key = p.lat.toFixed(2) + ',' + p.lng.toFixed(2);
+  const p = meteoPlace(); if (!p) return; const key = p.lat.toFixed(2) + ',' + p.lng.toFixed(2);
   if (!force && METEO && METEO.key === key && Date.now() - METEO.at < 3600e3) return;
   try {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lng.toFixed(2)}&hourly=temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,wind_speed_10m_max&timezone=auto&forecast_days=7`;
@@ -80,7 +81,8 @@ function fuelHTML(e, date) {
 // ---------- Course objectif : compte à rebours, estimation, plan de passage ----------
 function raceEstimate() {
   const r = race(); if (!r) return null;
-  const km = +((/(\d+)\s*km/i.exec(r.info) || [])[1] || 35), dp = +((/(\d{3,4})\s*D\+/i.exec(r.info) || [])[1] || 1300);
+  const km = +((/(\d+)\s*km/i.exec(r.info) || [])[1] || (PROFIL.course ? 35 : 0)), dp = +((/(\d{3,4})\s*m?\s*D\+/i.exec(r.info) || [])[1] || (PROFIL.course ? 1300 : 0));
+  if (!km) return null;
   const keff = km + dp / 100;
   const runs = (D?.activities || []).filter(a => isRun(a) && (a.total_elevation_gain || 0) >= 250 && (a.moving_time || 0) >= 4500 && a.distance);
   if (runs.length < 2) return {km, dp, keff, n: runs.length};
@@ -91,28 +93,29 @@ function raceEstimate() {
   return {km, dp, keff, n: runs.length, t, lo: t * 0.94, hi: t * 1.07, v};
 }
 const hm = s => `${Math.floor(s / 3600)}h${pad(Math.round(s % 3600 / 60))}`;
+const cpsDefaut = est => [{nom: 'Départ', km: 0, dp: 0}, ...(est ? [{nom: 'Arrivée', km: est.km, dp: est.dp}] : [])];
 function raceSheet() {
   const r = race(); if (!r) return;
   const est = raceEstimate();
-  const cps = LS.get('ravitos', [{nom: 'Départ', km: 0, dp: 0}, {nom: 'Arrivée', km: est?.km || 35, dp: est?.dp || 1300}]);
+  const cps = LS.get('ravitos', cpsDefaut(est));
   const ok = est && est.t;
   const pass = ok ? cps.slice().sort((a, b) => a.km - b.km).map(c => ({...c, t: est.t * (c.km + c.dp / 100) / est.keff})) : [];
-  const hours = ok ? est.t / 3600 : 4.5;
+  const hours = ok ? est.t / 3600 : 4.5; const chiffre = ok || PROFIL.course; // sans estimation ni course connue, pas de total inventé
   openSheet(`<div class="hero" style="margin-top:4px"><svg class="mtn" viewBox="0 0 200 90"><path d="M0 90L45 30l25 28 35-50 40 55 25-20 30 47z" fill="#fff"/></svg>
     <div class="lab">Jour J · ${esc(dayLabel(r.date))}</div><div class="name">${esc(r.name)}</div><div class="info">${esc(r.info)}</div>
     <div class="cd" id="cd"></div></div>
     <div class="card"${ok ? sk('chrono') : ''}><div class="k">Estimation de chrono</div>
     ${ok ? `<div class="bignum">${hm(est.t)}</div><div class="muted small">fourchette ${hm(est.lo)} – ${hm(est.hi)}</div>
-      <p class="tiny muted">Estimation, pas une promesse : calculée sur tes ${est.n} sorties trail récentes (vitesse en « km-effort » = km + D+/100), avec un léger bonus d'effort course et une marge de fatigue. Elle s'affinera avec tes sorties longues de janvier-février.</p>`
-      : `<p class="muted small">Pas encore assez de sorties trail longues (≥ 1h15 et 250 m D+) pour estimer un chrono fiable.</p>`}</div>
+      <p class="tiny muted">Estimation, pas une promesse : calculée sur tes ${est.n} sorties trail récentes (vitesse en « km-effort » = km + D+/100), avec un léger bonus d'effort course et une marge de fatigue. Elle s'affinera avec tes ${PROFIL.course ? 'sorties longues de janvier-février' : 'prochaines sorties longues'}.</p>`
+      : `<p class="muted small">${est ? '' : 'La distance manque : écris-la dans le nom de la course, par exemple « Mon trail — 42 km / 2000 D+ ». '}Pas encore assez de sorties trail longues (≥ 1h15 et 250 m D+) pour estimer un chrono fiable.</p>`}</div>
     <div class="card"><div class="k">Plan de passage & ravitos<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">${ok ? 'heures estimées' : ''}</span></div>
       ${pass.length ? pass.map((c, i) => `<div class="cp"><i></i><div style="flex:1"><b>${esc(c.nom)}</b><div class="tiny muted">km ${esc(c.km)} · ${esc(c.dp)} m D+ cumulés</div></div><b>${i ? hm(c.t) : '0h00'}</b>${c.nom !== 'Départ' && c.nom !== 'Arrivée' ? `<button class="x" data-x="delcp" data-i="${i}">✕</button>` : ''}</div>`).join('') : cps.map(c => `<div class="cp"><i></i><b>${esc(c.nom)}</b> · km ${esc(c.km)}</div>`).join('')}
       <div class="row" style="margin-top:10px"><input type="text" id="cpN" placeholder="Ravito / point"><input type="text" id="cpK" placeholder="km" inputmode="decimal" style="max-width:70px"><input type="text" id="cpD" placeholder="D+" inputmode="numeric" style="max-width:76px"></div>
       <button class="btn ghost sm" data-x="addcp">Ajouter un point de passage</button>
-      <p class="tiny muted">Les ravitos officiels ne sont pas encore publiés : ajoute-les dès que l'organisation sort le road-book.</p></div>
+      <p class="tiny muted">${PROFIL.course ? "Les ravitos officiels ne sont pas encore publiés : ajoute-les dès que l'organisation sort le road-book." : "Ajoute les ravitos dès que l'organisation publie le road-book."}</p></div>
     <div class="card"><div class="k">Nutrition de course (${ok ? '≈ ' + hm(est.t) : 'estimée'})</div>
-      <div class="kv"><b>Glucides</b>60-80 g/h → environ <strong>${Math.round(hours * 70)} g</strong> au total, soit ${Math.round(hours * 70 / 25)} gels ou équivalents (barres, pâtes de fruits).</div>
-      <div class="kv"><b>Eau</b>500-750 ml/h selon la météo → ${(hours * 0.6).toFixed(1).replace('.', ',')} L sur la course, à répartir entre ton sac et les ravitos.</div>
+      <div class="kv"><b>Glucides</b>60-80 g/h${chiffre ? ` → environ <strong>${Math.round(hours * 70)} g</strong> au total, soit ${Math.round(hours * 70 / 25)} gels ou équivalents` : ', en gels ou équivalents'} (barres, pâtes de fruits).</div>
+      <div class="kv"><b>Eau</b>500-750 ml/h selon la météo${chiffre ? ` → ${(hours * 0.6).toFixed(1).replace('.', ',')} L sur la course` : ''}, à répartir entre ton sac et les ravitos.</div>
       <div class="kv"><b>Sel</b>300-500 mg/h s'il fait doux ou que tu transpires beaucoup.</div>
       <div class="kv"><b>Règle d'or</b>Rien de nouveau le jour J : teste tout sur tes sorties longues.</div></div>
     <div class="card"><div class="k">Check-list matériel</div>${['Chaussures trail rodées (≥ 50 km)', 'Sac ou ceinture avec 1 L de réserve', 'Gobelet (souvent obligatoire)', 'Gels / barres testés', 'Couverture de survie, sifflet', 'Coupe-vent', 'Dossard, épingles, puce', 'Vérifier le matériel obligatoire du règlement'].map((x, i) => { const k = 'chk:' + i; const on = LS.get('racechk', {})[k]; return `<div class="ex ${on ? 'on' : ''}" data-x="rchk" data-k="${k}"><span class="box">${on ? '✓' : ''}</span><div class="nm">${esc(x)}</div></div>`; }).join('')}</div>`);
@@ -225,7 +228,7 @@ function progressData() {
   const h = v => dur(v) || '0', m = v => Math.round(v) + ' m', k = v => Math.round(v) + ' km', n = v => String(v), lg = longest?.moving_time || 0, cl = climb?.total_elevation_gain || 0;
   const long = 'Courir (ou marcher en montée) aussi longtemps en une seule sortie. C\'est ce qui prépare le plus au temps passé debout en trail.', up = 'Cumuler autant de montée en une seule sortie, pour habituer les cuisses à monter et surtout à redescendre.';
   const goals = [[lg, 7200, h, long], [lg, 10800, h, long], [cl, 500, m, up], [cl, 1000, m, up],
-    [bestW?.t || 0, 18000, h, 'Additionner 5 heures de course dans une même semaine, réparties sur plusieurs sorties.'], [bestDp?.dp || 0, 1500, m, 'Monter 1500 m en une semaine, soit plus que le dénivelé du Trail des Glanum.'],
+    [bestW?.t || 0, 18000, h, 'Additionner 5 heures de course dans une même semaine, réparties sur plusieurs sorties.'], [bestDp?.dp || 0, 1500, m, 'Monter 1500 m en une semaine' + (PROFIL.course ? ', soit plus que le dénivelé du Trail des Glanum.' : ', toutes sorties comprises.')],
     [month, 100, k, 'Courir 100 km sur 30 jours glissants.'], [streak, 4, n, 'Faire au moins 3 sorties course par semaine pendant 4 semaines de suite.'],
     [adh4 || 0, 90, v => v + ' %', 'Faire 9 séances prévues sur 10 pendant 4 semaines, le bon jour.'], [gyms, 10, n, 'Faire 10 séances de musculation sur les 12 derniers mois.'],
     [nRetours, 10, n, 'Envoyer 10 retours de séance. C\'est ce qui permet au coach d\'adapter ton plan.'], [totalKm, 1000, k, 'Courir 1000 km sur les 12 derniers mois.']];
@@ -288,7 +291,7 @@ function extraAction(el) {
   if (x === 'addcp') {
     const n = $('#cpN').value.trim(), k = parseFloat(($('#cpK').value || '').replace(',', '.')), d = parseInt($('#cpD').value || '0', 10);
     if (!n || isNaN(k)) return toast('Indique au moins un nom et un km.');
-    const est = raceEstimate(); const cps = LS.get('ravitos', [{nom: 'Départ', km: 0, dp: 0}, {nom: 'Arrivée', km: est?.km || 35, dp: est?.dp || 1300}]);
+    const est = raceEstimate(); const cps = LS.get('ravitos', cpsDefaut(est));
     cps.push({nom: n, km: k, dp: isNaN(d) ? 0 : d}); LS.set('ravitos', cps); haptic(); return raceSheet();
   }
   if (x === 'delcp') { const est = raceEstimate(); const cps = LS.get('ravitos', []).sort((a, b) => a.km - b.km); cps.splice(+el.dataset.i, 1); LS.set('ravitos', cps); return raceSheet(); }

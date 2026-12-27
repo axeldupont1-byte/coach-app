@@ -76,7 +76,7 @@ function heroShell(cfg) {
     <text class="pk-d" x="${i * cfg.step}" y="${cfg.base + (cfg.phone ? 26 : 34)}">${dayMonth(w.date)}</text></g>`).join('');
   return `<section class="som-hero" aria-label="Ta saison">
     <div class="som-stage" id="somStage">
-      <img id="somSky" src="${cfg.phone ? 'relief-ph.jpg' : 'relief.jpg'}" alt="" draggable="false">
+      <img id="somSky" src="${cfg.phone ? PROFIL.base + 'relief-ph.jpg' : PROFIL.base + 'relief.jpg'}" alt="" draggable="false">
       <div class="som-shade"></div>
       <svg class="som-ridge" role="img" aria-label="Chaque sommet est le dénivelé de la grosse sortie de la semaine" width="10" height="600"><g id="somRidge"><path class="ridge" d="${path}"/>${faces.map((f, i) => f ? `<path class="face" data-i="${i}" d="${f}"/>` : '').join('')}${peaks}</g></svg>
     </div>
@@ -96,7 +96,7 @@ function heroUpdate() {
   $('#somName').textContent = w.title;
   $('#somSub').textContent = [w.time, w.dp ? `${w.dp} m de montée` : ''].filter(Boolean).join(', ');
   const c = $('#somCount'); c.hidden = !r;
-  if (r) { const n = daysBetween(t, r.date); c.textContent = n ? `${n} jours avant ${/glanum/i.test(r.name) ? 'Glanum' : 'la course'}` : 'Jour de course'; }
+  if (r) { const n = daysBetween(t, r.date); c.textContent = n ? `${n} jours avant ${PROFIL.courseCourt?.[0].test(r.name) ? PROFIL.courseCourt[1] : 'la course'}` : 'Jour de course'; }
   $('#somBack').hidden = w.off === 0;
   $('.som-hero').classList.toggle('away', w.off !== 0);
   $('#somPrev').disabled = i === 0; $('#somNext').disabled = i === SOM.weeks.length - 1;
@@ -193,7 +193,7 @@ function weekHTML(w, sel) {
       <span class="dt-n">${esc(name)}</span>
       <span class="dt-f"><i><i style="width:${ev || ac.length ? Math.max(8, Math.min(100, (sec || 3600) / 126)) : 0}%;background:${col}"></i></i>${sec ? longDur(sec) : ''}</span></button>`;
   }
-  return `<div class="som-wh"><h3>Semaine du ${dayMonth(w.s)}</h3><span>${esc(total)}</span><button class="chip" data-act="lieu">${icon('M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 10.5a1.5 1.5 0 1 0 0-.1')}${l ? esc((LIEUX[l.id] || LIEUX.autre).nom) : 'Où es-tu ?'}</button></div>
+  return `<div class="som-wh"><h3>Semaine du ${dayMonth(w.s)}</h3><span>${esc(total)}</span><button class="chip" data-act="lieu">${icon('M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 10.5a1.5 1.5 0 1 0 0-.1')}${l ? esc(PROFIL.lieuDefaut ? (LIEUX[l.id] || LIEUX.autre).nom : 'Ta position') : 'Où es-tu ?'}</button></div>
     <div class="som-days">${tiles}</div>`;
 }
 function daySessions(sel) {
@@ -204,7 +204,8 @@ function daySessions(sel) {
   if (!evs.length) {
     const nxt = workouts().find(x => dOf(x) > sel);
     h += `<div class="card"><div class="k">${esc(lab)}</div><div class="h2">${ac.length ? 'Séance hors plan ✓' : 'Repos'}</div>
-      <div class="muted">${ac.length ? '' : 'Rien de prévu. Le repos fait partie de l\'entraînement.'}</div>
+      ${!ac.length && !nxt && !PROFIL.coachDuSoir && sel >= t ? '<div class="muted">Pas encore de séance à venir. Le coach peut construire ton plan avec toi.</div><button class="btn sm" data-x="chat">Construire mon plan</button>' : ''}
+      <div class="muted">${ac.length || (!nxt && !PROFIL.coachDuSoir) ? '' : 'Rien de prévu. Le repos fait partie de l\'entraînement.'}</div>
       ${!ac.length && nxt ? `<button class="btn ghost sm" data-day="${dOf(nxt)}" data-week="${Math.round(daysBetween(ymd(monday(new Date())), ymd(monday(dOf(nxt)))) / 7)}">Prochaine : ${esc(shortName(nxt.name))}, ${esc(dayLabel(dOf(nxt)))}</button>` : ''}
       ${extra.map(actRow).join('')}${canNote(sel) && ac.length ? retourButton(sel, ac[0].name) : ''}</div>`;
   } else if (extra.length) h += `<div class="card"><div class="k">Aussi ce jour-là</div>${extra.map(actRow).join('')}</div>`;
@@ -284,7 +285,7 @@ function retourHTML() {
     ${R.douleur !== 'Non' ? `<input type="text" id="rZone" placeholder="Où ? (genou, mollet, tibia…)" value="${esc(R.zone)}" style="margin-top:8px">` : ''}
     <label>Commentaire</label><textarea id="rCom" placeholder="Sensations, terrain, nutrition, sommeil…">${esc(R.com)}</textarea>
     <button class="btn" id="sendR">Envoyer au coach</button><div id="rmsg"></div>
-    <p class="muted small">Ton retour est enregistré dans Intervals.icu (commentaire du jour et effort sur l'activité). Le coach le lit chaque soir pour adapter les 7 prochains jours.</p>
+    <p class="muted small">Ton retour est enregistré dans Intervals.icu (commentaire du jour et effort sur l'activité). ${PROFIL.coachDuSoir ? 'Le coach le lit chaque soir pour adapter les 7 prochains jours.' : 'Le coach le lit quand tu ouvres une nouvelle discussion avec lui.'}</p>
     ${hist.length ? `<div class="card"><div class="k">Derniers retours</div>${hist.map(x => `<div class="act" style="cursor:default"><div style="flex:1"><div class="t">${esc(x.seance)}</div><div class="m">${esc(dayLabel(x.date))}, ${esc(x.fait)}, effort ${esc(x.rpe)} sur 10</div></div></div>`).join('')}</div>` : ''}`;
 }
 function retourKeep() {

@@ -5,7 +5,7 @@
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 const SON = (() => {
   let ac = null, out = null, last = 0;
-  const on = () => localStorage.getItem('son') !== '0';
+  const on = () => STORE.getItem('son') !== '0';
   function ctx() {
     if (ac) return ac;
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
@@ -103,7 +103,7 @@ const SON = (() => {
       check() { zip(0, .12, 1.3); tirette(.13, .08); }, uncheck() { zip(0, .1, 1, false); }, tick() { zip(0, .03, .8); },
       sent() { zip(0, .45, 1.6); tirette(.46, .08); pression(.56, .22); }},
   };
-  const pack = () => PACKS[localStorage.getItem('sonPack')] ? localStorage.getItem('sonPack') : 'doux';
+  const pack = () => PACKS[STORE.getItem('sonPack')] ? STORE.getItem('sonPack') : 'doux';
   function play(name, p) {
     if (IPHONE && name !== 'intro') return;
     if (!on() || !ctx() || ac.state !== 'running') return;
@@ -134,9 +134,9 @@ const SON = (() => {
     packs: () => Object.entries(PACKS).map(([id, p]) => ({id, nom: p.nom, desc: p.desc})),
     // écoute d'un son précis d'un style, même si le navigateur dort encore
     ecoute(name, p) { if (!ctx()) return; ac.resume().then(() => { try { PACKS[p][name](); } catch (e) {} }).catch(() => {}); },
-    choose(p) { localStorage.setItem('sonPack', p); if (!on()) localStorage.setItem('son', '1'); this.ecoute(IPHONE ? 'intro' : 'sent', p); },
+    choose(p) { STORE.setItem('sonPack', p); if (!on()) STORE.setItem('son', '1'); this.ecoute(IPHONE ? 'intro' : 'sent', p); },
     ready: () => ac?.state === 'running',
-    toggle() { localStorage.setItem('son', on() ? '0' : '1'); if (on()) { wake(); (ac?.resume() || Promise.resolve()).then(() => play('check')); } return on(); },
+    toggle() { STORE.setItem('son', on() ? '0' : '1'); if (on()) { wake(); (ac?.resume() || Promise.resolve()).then(() => play('check')); } return on(); },
     // à l'ouverture : joue si le navigateur le permet déjà, sinon reste silencieux
     intro() { if (!on() || !ctx()) return; if (ac.state === 'running') return play('intro'); ac.resume().then(() => { if (document.querySelector('.splash:not(.out)')) play('intro'); }).catch(() => {}); },
   };

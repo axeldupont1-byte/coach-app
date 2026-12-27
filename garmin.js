@@ -5,7 +5,7 @@
 
 const GARMIN_RECENT = 28; // jours toujours relus en premier
 const GARMIN_OLD = 8;     // anciennes séances complétées à chaque ouverture (un fichier peut peser 500 Ko)
-let GARMIN = {}; try { GARMIN = JSON.parse(localStorage.getItem('garmin')) || {}; } catch (e) {} // id d'activité -> valeurs, ou {x: nombre d'échecs}
+let GARMIN = {}; try { GARMIN = JSON.parse(STORE.getItem('garmin')) || {}; } catch (e) {} // id d'activité -> valeurs, ou {x: nombre d'échecs}
 
 // ---------- Lecture du fichier .fit ----------
 // Champs du message « session » : numéro -> [nom, échelle]
@@ -60,7 +60,7 @@ async function fitBytes(r) {
 }
 
 // ---------- Valeurs de la montre posées sur les activités d'Intervals ----------
-const garminOk = a => (isRun(a) || a.type === 'WeightTraining') && a.source !== 'STRAVA' && a.source !== 'MANUAL';
+const garminOk = a => PROFIL.fit && (isRun(a) || a.type === 'WeightTraining') && a.source !== 'STRAVA' && a.source !== 'MANUAL';
 const garminTodo = a => { const g = GARMIN[a.id]; return garminOk(a) && (!g || g.x < 3); };
 function garminApply(a) {
   const g = GARMIN[a.id]; if (!g || g.x || !g.garmin) return;
