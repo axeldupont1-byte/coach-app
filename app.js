@@ -5,8 +5,8 @@
 
 // ---------- Constantes ----------
 const API = 'https://intervals.icu/api/v1';
-const RACE_FALLBACK = {name: 'Trail des Glanum', date: '2027-02-28', info: '35 km · 1300 D+'};
-const PLAN_START = '2026-11-30';
+const RACE_FALLBACK = PROFIL.course;
+const PLAN_START = PROFIL.debutPlan;
 const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun', 'Hike', 'Walk'];
 const JOURS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const JOURS_L = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -23,17 +23,8 @@ const TYPES = {
 };
 
 const LIEUX = {
-  lyon: {nom: 'Lyon', lat: 45.76, lng: 4.84, spots: {
-    cote: 'Montées de Fourvière ou de la Croix-Rousse (rampes et escaliers).',
-    sl: "Monts d'Or : boucles Mont Cindre / Mont Verdun pour le D+.",
-    ef: "Berges du Rhône ou parc de la Tête d'Or, terrain souple.",
-    qual: 'Berges du Rhône ou de la Saône : plat et sans arrêt.'}},
-  alpilles: {nom: 'Alpilles / Montagnette', lat: 43.83, lng: 4.80, spots: {
-    cote: 'Montagnette : chemins roulants à 6-10 %.',
-    sl: 'Alpilles : sentiers autour de Saint-Rémy, le terrain de la course.',
-    ef: 'Chemins plats de la plaine, terrain souple.',
-    qual: 'Route ou chemin plat et roulant.'}},
-  autre: {nom: 'Ailleurs', spots: {
+  ...PROFIL.lieux,
+  autre: {nom: PROFIL.lieuDefaut ? 'Ailleurs' : 'Terrain conseillé', spots: {
     cote: 'Cherche une côte de 200-400 m à 6-10 %. Sinon : tapis incliné à 10-12 %.',
     sl: 'Le relief le plus proche : le D+ compte plus que les km.',
     ef: 'Terrain souple si possible, sans chercher la vitesse.',
@@ -56,11 +47,11 @@ const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 86400000);
 const monday = d => { const x = parseD(typeof d === 'string' ? d : ymd(d)); const w = (x.getDay() + 6) % 7; return addDays(x, -w); };
 const icon = (path, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}"><path d="${path}"/></svg>`;
 const LS = {
-  get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  get: (k, d) => { try { const v = STORE.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: (k, v) => STORE.setItem(k, JSON.stringify(v)),
 };
 
-function getKey() { return localStorage.getItem('icu_key') || ''; }
+function getKey() { return STORE.getItem('icu_key') || ''; }
 async function api(path, opts = {}) {
   const r = await fetch(API + path, {
     ...opts,
@@ -115,8 +106,8 @@ const isRun = a => !a.type || RUN_TYPES.includes(a.type);
 
 function race() {
   const r = (D?.events || []).filter(e => /^RACE/.test(e.category) && dOf(e) >= today()).sort((a, b) => dOf(a).localeCompare(dOf(b)))[0];
-  if (r) { const m = /(\d+\s*km[^·\n]*)/i.exec(r.name || ''); return {name: (r.name || '').split('—')[0].trim(), date: dOf(r), info: m ? m[1].replace('/', '·') : RACE_FALLBACK.info}; }
-  return RACE_FALLBACK.date >= today() ? RACE_FALLBACK : null;
+  if (r) { const m = /(\d+\s*km[^·\n]*)/i.exec(r.name || ''); return {name: (r.name || '').split('—')[0].trim(), date: dOf(r), info: m ? m[1].replace('/', '·') : RACE_FALLBACK?.info || ''}; }
+  return RACE_FALLBACK && RACE_FALLBACK.date >= today() ? RACE_FALLBACK : null;
 }
 
 function typeOf(e) {
@@ -156,14 +147,20 @@ function sourceFor(e) {
 }
 
 // ---------- Lecture de la structure d'une séance (format Intervals.icu) ----------
+// Limites entre facile, tempo, seuil et VMA. Sans repères fixes, elles viennent du seuil réglé dans Intervals.icu.
+function reperes() {
+  if (PROFIL.reperes) return PROFIL.reperes;
+  const ss = runSport(), tp = ss.threshold_pace > 0 ? 1000 / ss.threshold_pace : 265, fc = ss.lthr || 170;
+  return {allure: [1.13, 1.04, .97].map(x => x * tp), fc: [.87, .95, 1.01].map(x => x * fc)};
+}
 function lvlFrom(target) {
   const t = String(target || '').toLowerCase();
   if (/intensity=rest|récup|rest/.test(t)) return 1;
   let m = /z(\d)/.exec(t); if (m) return Math.min(5, Math.max(1, +m[1]));
   m = /(\d+):(\d+)\s*-\s*(\d+):(\d+)\s*\/km/.exec(t);
-  if (m) { const s = ((+m[1]) * 60 + (+m[2]) + (+m[3]) * 60 + (+m[4])) / 2; return s >= 300 ? 2 : s >= 275 ? 3 : s >= 258 ? 4 : 5; }
+  if (m) { const s = ((+m[1]) * 60 + (+m[2]) + (+m[3]) * 60 + (+m[4])) / 2; const [a, b, c] = reperes().allure; return s >= a ? 2 : s >= b ? 3 : s >= c ? 4 : 5; }
   m = /(\d+)\s*-\s*(\d+)\s*bpm/.exec(t);
-  if (m) { const b = (+m[1] + +m[2]) / 2; return b < 145 ? 2 : b < 160 ? 3 : b < 170 ? 4 : 5; }
+  if (m) { const v = (+m[1] + +m[2]) / 2, [a, b, c] = reperes().fc; return v < a ? 2 : v < b ? 3 : v < c ? 4 : 5; }
   if (/free|libre/.test(t)) return 4;
   return 2;
 }
@@ -249,6 +246,7 @@ function spotFor(e) {
 async function setLieu(id, geo) {
   const L = LIEUX[id]; LS.set('lieu', {id, date: today(), geo: geo || null});
   closeSheet(); render(); loadMeteo(true);
+  if (!PROFIL.lieuDefaut) return toast('Position enregistrée pour la météo.'); // sans lieux connus, rien d'utile à écrire dans Intervals
   try {
     const t = today();
     const cur = (await api(`/athlete/0/wellness/${t}`))?.comments || '';
@@ -264,9 +262,11 @@ function geoLieu() {
     let best = 'autre', bd = 1e9;
     for (const [id, L] of Object.entries(LIEUX)) if (L.lat) { const d = Math.hypot(L.lat - a, (L.lng - b) * Math.cos(a * Math.PI / 180)); if (d < bd) { bd = d; best = id; } }
     setLieu(bd < 0.45 ? best : 'autre', [+a.toFixed(2), +b.toFixed(2)]);
-  }, () => toast('Localisation refusée. Choisis à la main.'), {timeout: 10000, maximumAge: 600000});
+  }, () => toast(PROFIL.lieuDefaut ? 'Localisation refusée. Choisis à la main.' : 'Localisation refusée. Autorise-la dans les réglages du téléphone pour voir la météo.'), {timeout: 10000, maximumAge: 600000});
 }
 function lieuSheet() {
+  if (!PROFIL.lieuDefaut) return openSheet(`<div class="h2">Où es-tu cette semaine ?</div><p class="muted small">Ta position sert à afficher la météo et la tenue conseillée. Elle est arrondie à environ 1 km, gardée sur ce téléphone et envoyée seulement au service météo Open-Meteo.</p>
+    <button class="btn" data-act="geo">Me localiser</button>`);
   openSheet(`<div class="h2">Où es-tu cette semaine ?</div><p class="muted small">Je te propose des endroits adaptés à chaque séance, et le coach adapte le plan (D+, terrain) dès ce soir.</p>
     <button class="btn" data-act="geo">${icon('M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 10.5a1.5 1.5 0 1 0 0-.1')} Me localiser</button>
     ${Object.entries(LIEUX).map(([id, L]) => `<button class="btn ghost" data-lieu="${id}">${esc(L.nom)}</button>`).join('')}`);
@@ -365,8 +365,9 @@ async function sendRetour() {
 const ZONE_COL = ['#94a3b8', '#3b82f6', '#22c55e', '#f59e0b', '#f97316', '#dc2626', '#7f1d1d'];
 const ZONE_NOM = ['Z1 Récup', 'Z2 EF', 'Z3 Tempo', 'Z4 Seuil', 'Z5 VMA', 'Z6', 'Z7'];
 
+const runSport = () => (D?.athlete?.sportSettings || []).find(s => (s.types || []).some(t => RUN_TYPES.includes(t))) || {};
 function runSettings() {
-  const ss = (D?.athlete?.sportSettings || []).find(s => (s.types || []).some(t => RUN_TYPES.includes(t))) || {};
+  const ss = runSport();
   const acts = (D?.activities || []).filter(isRun);
   const maxSeen = Math.max(0, ...acts.map(a => a.max_heartrate || 0));
   const max = ss.max_hr || maxSeen || null;
@@ -440,7 +441,7 @@ function vForme() {
   const vo2 = last('vo2max');
   h += `<div class="grid2">
     <div class="card tile"${sk('vo2')}>${gauge(vo2 ? Math.round(vo2) : null, 30, 70, [[30, 40, '#ef4444'], [40, 47, '#f59e0b'], [47, 54, '#22c55e'], [54, 61, '#3b82f6'], [61, 70, '#7c3aed']], 'VO2max', 'ml/kg/min')}
-      <div class="tiny muted">${vo2 ? (vo2Rate(vo2) ? vo2Rate(vo2).nom + ' pour ton âge' : 'Estimation Garmin') : 'Pas encore remontée par Garmin'}</div></div>
+      <div class="tiny muted">${vo2 ? (vo2Rate(vo2) ? vo2Rate(vo2).nom + ' pour ton âge' : 'Estimation ' + PROFIL.montre) : 'Pas encore remontée par ' + PROFIL.montre}</div></div>
     <div class="card tile"${sk('rhr')}><div class="k">FC repos</div><div class="bignum">${rhr7 ? Math.round(rhr7) : (w.restingHR || '—')}<small> bpm</small></div>${spark(series('restingHR', 30), '#ef4444')}<div class="tiny muted">moy. 7 j · ${rhr60 ? 'base ' + Math.round(rhr60) : ''}</div></div>
     <div class="card tile"${sk('hrv')}><div class="k">VFC (nuit)</div><div class="bignum">${hrv7 ? Math.round(hrv7) : '—'}<small> ms</small></div>${spark(series('hrv', 30), '#16a34a', {band: hrv60 ? [hrv60 - hrvSd, hrv60 + hrvSd] : null})}<div class="tiny muted">${hrv7 && hrv60 ? (hrv7 < hrv60 - hrvSd ? 'Sous ta normale ⚠︎' : hrv7 > hrv60 + hrvSd ? 'Au-dessus de ta normale' : 'Dans ta normale ✓') : 'bande = ta normale'}</div></div>
     <div class="card tile"${sk('hrmax')}><div class="k">FC max</div><div class="bignum">${rs.max || '—'}<small> bpm</small></div><div class="tiny muted" style="margin-top:6px">${rs.lthr ? 'Seuil (LTHR) : <b>' + rs.lthr + '</b> bpm<br>' : ''}Max vu sur 12 mois : ${rs.maxSeen || '—'} bpm${rs.resting && rs.max ? '<br>Réserve : ' + (rs.max - rs.resting) + ' bpm' : ''}</div></div>
@@ -480,7 +481,7 @@ function vForme() {
   // 6. Activités
   const acts = (D?.activities || []).slice().sort((a, b) => String(b.start_date_local).localeCompare(String(a.start_date_local))).slice(0, 15);
   if (acts.length) h += `<div class="card"><div class="k">Dernières activités<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">détail et tracé</span></div>${acts.map(a => { const t = actIcon(a); return `<div class="act" data-act="${esc(a.id)}"><div class="tico" style="background:${t.color}">${icon(t.icon)}</div><div style="flex:1;min-width:0"><div class="t">${esc(a.name || a.type || 'Activité')}</div><div class="m">${esc(dayLabel(dOf(a)))} · ${esc(dur(a.moving_time))}${a.distance ? ' · ' + esc(km(a.distance)) : ''}${a.total_elevation_gain ? ' · ' + Math.round(a.total_elevation_gain) + ' D+' : ''}</div></div><div class="m" style="text-align:right">${a.average_heartrate ? '♥ ' + Math.round(a.average_heartrate) : ''}${a.icu_training_load ? '<br>charge ' + esc(a.icu_training_load) : ''}</div></div>`; }).join('')}</div>`;
-  h += `<p class="muted tiny" style="padding:0 6px">Données Garmin via Intervals.icu. Pas disponibles ici : Body Battery, Training Readiness, statut d'entraînement et prédictions de course Garmin (Garmin ne les partage pas avec Intervals.icu). Le score de récup ci-dessus est un équivalent calculé par l'app.</p>`;
+  h += `<p class="muted tiny" style="padding:0 6px">${PROFIL.montre === 'Garmin' ? "Données Garmin via Intervals.icu. Pas disponibles ici : Body Battery, Training Readiness, statut d'entraînement et prédictions de course Garmin (Garmin ne les partage pas avec Intervals.icu)." : `Données ${PROFIL.montre} via Intervals.icu. Une case vide veut dire que ${PROFIL.montre} n'a pas envoyé cette donnée.`} Le score de récup ci-dessus est un équivalent calculé par l'app.</p>`;
   return h;
 }
 function chartFit(well) {
@@ -586,7 +587,7 @@ function statsHTML(a) {
     [g ? 'Charge Intervals' : 'Charge', a.icu_training_load || '', 'load'], ['RPE', a.icu_rpe || '', 'rpe'],
   ].filter(s => s[1]);
   return `<div class="statgrid">${stats.map(s => `<div class="stat"${sk(`act:${s[2]}:${a.id}`)}><b>${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join('')}</div>
-    <div class="muted tiny" style="margin-top:6px">${g ? 'Valeurs exactes de ta montre Garmin.' : 'Valeurs calculées par Intervals.icu.'}</div>`;
+    <div class="muted tiny" style="margin-top:6px">${g ? `Valeurs exactes de ta montre ${PROFIL.montre}.` : 'Valeurs calculées par Intervals.icu.'}</div>`;
 }
 async function openActivity(id) {
   const a = (D?.activities || []).find(x => String(x.id) === String(id)); if (!a) return;
@@ -670,7 +671,7 @@ function vSeances() {
   const col = t => ({'Côtes': TYPES.cote.color, 'VMA': TYPES.qual.color, 'Seuil': TYPES.qual.color, 'Fartlek': TYPES.qual.color, 'Sortie longue': TYPES.sl.color, 'Descente': TYPES.cote.color, 'Endurance': TYPES.ef.color, 'Affûtage': TYPES.race.color, 'Salle': TYPES.salle.color}[t] || 'var(--muted)');
   const list = all.filter(b => libFilter === 'Tout' || b.type === libFilter);
   return `${routesCardHTML()}<div class="card"><div class="k">D'où viennent tes séances</div>
-    <p style="margin:0 0 8px">Le plan est écrit dans <b>Intervals.icu</b> par ton coach, jusqu'au jour de la course. Chaque séance s'appuie sur cette banque de séances reconnues, avec leur source. Les allures et zones viennent de <b>ton test 30'</b> et de tes sorties Garmin.</p>
+    <p style="margin:0 0 8px">Le plan est écrit dans <b>Intervals.icu</b> ${PROFIL.coachDuSoir ? "par ton coach, jusqu'au jour de la course" : 'quand tu acceptes une proposition du coach'}. Chaque séance s'appuie sur cette banque de séances reconnues, avec leur source. Les allures et zones viennent ${PROFIL.coachDuSoir ? "de <b>ton test 30'</b> et de tes sorties Garmin" : "de tes sorties et de tes réglages Intervals.icu"}.</p>
     ${(window.PRINCIPES || []).map(p => `<div class="kv"><b>${esc(p[0])}</b>${esc(p[1])}</div>`).join('')}</div>
     <div class="chips">${types.map(t => `<button class="chip ${t === libFilter ? 'on' : ''}" data-lib="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <div class="card">${list.map(b => `<details class="lib"><summary><span class="bar2" style="background:${col(b.type)}"></span><div style="flex:1;min-width:0"><div style="font-weight:800">${esc(b.seance)}</div><div class="muted small">${esc(b.type)} · ${esc(b.source)}</div></div><span class="muted">›</span></summary>
@@ -678,12 +679,12 @@ function vSeances() {
 }
 
 // ---------- Version / mises à jour ----------
-const APP_VERSION = '6.5';
+const APP_VERSION = '6.6';
 let NEW_VERSION = null;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 async function checkVersion(inSheet) {
   try {
-    const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'});
+    const r = await fetch(PROFIL.base + 'version.json?t=' + Date.now(), {cache: 'no-store'});
     const j = await r.json();
     const msg = document.getElementById('vmsg');
     if (vnum(j.version) > vnum(APP_VERSION)) {
@@ -702,15 +703,15 @@ function updateBanner() {
 async function forceUpdate() {
   toast('Mise à jour en cours…');
   try {
-    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === new URL('./', location.href).href) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) if (k.startsWith(PROFIL.cache)) await caches.delete(k);
   } catch (e) {}
   location.replace(location.pathname + '?t=' + Date.now());
 }
 // Intro « Mot » : COACH en grand, lettre par lettre, puis l'écran se découpe en biais sur l'app.
 function splash(replay) {
-  if (!replay && sessionStorage.getItem('splashed')) return;
-  sessionStorage.setItem('splashed', '1');
+  if (!replay && sessionStorage.getItem(PROFIL.prefixe + 'splashed')) return;
+  sessionStorage.setItem(PROFIL.prefixe + 'splashed', '1');
   document.querySelector('.splash')?.remove();
   const s = document.createElement('div'); s.className = 'splash';
   s.innerHTML = `<div class="sp-mot" aria-label="Coach">${[...'COACH'].map((c, i) => `<span style="--i:${i}" aria-hidden="true"><b>${c}</b></span>`).join('')}</div>`;
@@ -733,6 +734,7 @@ function settingsSheet() {
   setTimeout(() => checkVersion(true), 50);
   openSheet(`<div class="h2">Réglages</div>
     <div class="card"><div class="k">Connexion Intervals.icu</div>
+    ${k ? '' : PROFIL.aide || ''}
     <div class="muted small">Ta clé API : intervals.icu → Settings → Developer Settings → API Key. Elle reste uniquement sur ce téléphone.</div>
     <label>Clé API</label><input type="password" id="key" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k)}" placeholder="Colle ta clé ici">
     <button class="btn" data-act="savekey">Enregistrer et tester</button><div id="kmsg"></div>
@@ -743,17 +745,17 @@ function settingsSheet() {
     <div class="chips" id="sonPacks">${SON.packs().map(p => `<button class="chip ${p.id === SON.pack() ? 'on' : ''}" data-act="sonpack" data-p="${p.id}" aria-pressed="${p.id === SON.pack()}">${esc(p.nom)}</button>`).join('')}</div>
     <button class="btn ghost sm" data-act="intro">Revoir l'intro avec le son</button></div>
     <div class="card"><div class="k">Application</div>
-    <div class="vrow"><img src="icon-192.png" alt="" width="56" height="56" style="border-radius:13px"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div>
+    <div class="vrow"><img src="${PROFIL.base}icon-192.png" alt="" width="56" height="56" style="border-radius:13px"><div><b>Version ${APP_VERSION}</b><div class="muted small" id="vmsg">Vérification…</div></div><button class="btn sm" data-act="update">Mettre à jour l'app</button></div>
     <div class="muted tiny" style="margin-top:10px">Logo : le Cervin, d'après une photo de William Beckwith (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrée et recolorée.</div></div>
-    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. Les chiffres de tes séances viennent du fichier de ta montre Garmin, sans passer par ton Mac. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise le bouton « Coach ».</div>`);
+    <div class="card muted small"><div class="k">Comment ça marche</div>Le plan, ta forme et tes sorties sont lus en direct dans Intervals.icu à chaque ouverture. ${PROFIL.commentCaMarche || "Les chiffres de tes séances viennent du fichier de ta montre Garmin, sans passer par ton Mac. Quand le coach modifie ton plan, l'app est à jour toute seule. Pour lui parler, utilise le bouton « Coach »."}</div>`);
 }
 async function saveKey() {
   const v = $('#key').value.trim(); if (!v) return;
-  localStorage.setItem('icu_key', v);
+  STORE.setItem('icu_key', v);
   try {
     const a = await api('/athlete/0');
     $('#kmsg').innerHTML = `<div class="msg ok">Connecté ✓ ${esc(a?.name || '')}</div>`;
-    D = null; localStorage.removeItem('cache');
+    D = null; STORE.removeItem('cache');
     setTimeout(() => { closeSheet(); go('today'); load(); }, 700);
   } catch (e) { $('#kmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
 }
@@ -844,7 +846,7 @@ document.addEventListener('click', e => {
   if (a === 'son') { const o = SON.toggle(); $('#sonLab').textContent = o ? 'Activés' : 'Coupés'; $('#sonBtn').textContent = o ? 'Couper' : 'Activer'; return; }
   if (a === 'sonpack') { SON.choose(el.dataset.p); document.querySelectorAll('#sonPacks .chip').forEach(c => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); }); $('#sonLab').textContent = 'Activés'; $('#sonBtn').textContent = 'Couper'; return; }
   if (a === 'intro') return splash(true);
-  if (a === 'forget') { localStorage.removeItem('icu_key'); localStorage.removeItem('cache'); localStorage.removeItem('garmin'); GARMIN = {}; D = null; closeSheet(); return render(); }
+  if (a === 'forget') { STORE.removeItem('icu_key'); STORE.removeItem('cache'); STORE.removeItem('garmin'); GARMIN = {}; D = null; closeSheet(); return render(); }
   if (a) return openActivity(a);
 });
 $('#refresh').addEventListener('click', load);

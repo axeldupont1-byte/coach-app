@@ -119,7 +119,7 @@ const STAT = {
       chartT: null, chart: null,
       figs: [['Départ', '55'], [`Fraîcheur (${r.tsb != null ? signed(r.tsb) : '—'})`, signed(r.pT)], ['VFC, 7 jours contre 60', signed(r.pV)], ['FC repos, 7 jours contre 60', signed(r.pR)]],
       rep: [['66 et plus', 'Tu peux encaisser côtes, VMA ou seuil.', r.rec >= 66], ['40 à 65', 'Séance prévue, sans en rajouter.', r.rec >= 40 && r.rec < 66], ['Sous 40', 'Footing très facile ou repos.', r.rec < 40]],
-      limite: "C'est une formule maison, pas une mesure médicale ni le score Garmin. Si tes jambes disent le contraire, écoute tes jambes."};
+      limite: "C'est une formule maison, pas une mesure médicale ni le score " + PROFIL.montre + ". Si tes jambes disent le contraire, écoute tes jambes."};
   },
   ctl() {
     const s = wellSerie('ctl'), l = lastOf(s), m28 = s.find(p => p.d === addDaysStr(l?.d || today(), -28))?.v, top = extreme(s, 1), d = l && m28 != null ? l.v - m28 : null;
@@ -162,9 +162,9 @@ const STAT = {
   vo2() {
     const s = wellSerie('vo2max'), l = lastOf(s), v = l?.v, a = meanAgo(s, 0, 13), b = meanAgo(s, 42, 69), rt = vo2Rate(v), p = LS.get('profil', {});
     const pick = (f, vals, labs) => `<div class="seg">${vals.map((x, i) => `<button type="button" class="${p[f] === x ? 'on' : ''}" aria-pressed="${p[f] === x}" data-x="stat-profil" data-f="${f}" data-val="${x}">${labs[i]}</button>`).join('')}</div>`;
-    return {titre: 'VO2max', sub: 'Estimée par ta montre Garmin', val: v ? nb(v) : '—', unit: 'ml/kg/min', etat: rt ? [`${rt.nom} pour ton âge`, rt.i <= 2 ? EC.ok : rt.i === 3 ? EC.mid : EC.bad] : null,
+    return {titre: 'VO2max', sub: 'Estimée par ta montre ' + PROFIL.montre, val: v ? nb(v) : '—', unit: 'ml/kg/min', etat: rt ? [`${rt.nom} pour ton âge`, rt.i <= 2 ? EC.ok : rt.i === 3 ? EC.mid : EC.bad] : null,
       quoi: "La quantité maximale d'oxygène que ton corps peut utiliser à l'effort, par minute et par kilo. C'est la taille de ton moteur : plus elle est haute, plus tu peux aller vite sans t'asphyxier.",
-      toi: v ? [`Elle correspond à une vitesse maximale aérobie d'environ <b>${nb(v / 3.5, 1)} km/h</b> sur le plat (calcul simple : VO2max divisée par 3,5).`, a && b ? (Math.abs(a - b) < .8 ? 'Elle est stable depuis deux mois.' : `Elle a ${a > b ? 'gagné' : 'perdu'} ${nb(Math.abs(a - b), 1)} point${Math.abs(a - b) >= 2 ? 's' : ''} en deux mois.`) : ''] : 'Garmin ne l\'a pas encore envoyée. Elle apparaît après quelques courses en extérieur avec la ceinture ou le capteur cardio.',
+      toi: v ? [`Elle correspond à une vitesse maximale aérobie d'environ <b>${nb(v / 3.5, 1)} km/h</b> sur le plat (calcul simple : VO2max divisée par 3,5).`, a && b ? (Math.abs(a - b) < .8 ? 'Elle est stable depuis deux mois.' : `Elle a ${a > b ? 'gagné' : 'perdu'} ${nb(Math.abs(a - b), 1)} point${Math.abs(a - b) >= 2 ? 's' : ''} en deux mois.`) : ''] : PROFIL.montre + ' ne l\'a pas encore envoyée. Elle apparaît après quelques courses en extérieur avec la ceinture ou le capteur cardio.',
       chart: v ? lineChart(s, {fmt: (x, ax) => nb(x, ax ? 1 : 0)}) : null,
       extra: `<h3>Te situer</h3>${pick('sexe', ['H', 'F'], ['Homme', 'Femme'])}<div style="height:8px"></div>${pick('age', [0, 1, 2, 3, 4, 5], VO2_AGES)}
         ${rt ? `<div class="dx-r" style="margin-top:12px">${VO2_NOM.map((n, i) => `<div class="${i === rt.i ? 'on' : ''}"><b>${n}</b><span>${i < 4 ? `${nb(rt.t[i], 1)} et plus` : `moins de ${nb(rt.t[3], 1)}`}</span></div>`).join('')}</div>` : '<p class="muted small">Choisis pour voir le barème de ta tranche d\'âge. Ça reste sur cet appareil.</p>'}`,
@@ -210,16 +210,16 @@ const STAT = {
   sleep() {
     const h = wellSerie(w => w.sleepSecs ? w.sleepSecs / 3600 : null), sc = wellSerie('sleepScore'), l = lastOf(h), m14 = meanAgo(h, 0, 13), m60 = mean(h.map(p => p.v)), n = h.slice(-14).filter(p => p.v != null), ls = lastOf(sc);
     const f = v => v == null ? null : dur(v * 3600), short = n.filter(p => p.v < 7).length, w1 = extreme(h.slice(-14), -1);
-    return {titre: 'Sommeil', sub: 'Dernière nuit enregistrée', val: f(l?.v) || '—', etat: ls ? [`Score Garmin ${nb(ls.v)} sur 100`, ls.v >= 80 ? EC.ok : ls.v >= 60 ? EC.mid : EC.bad] : null,
-      quoi: "C'est pendant la nuit que ton corps répare les muscles et digère l'entraînement. Le score Garmin mélange la durée, la qualité et le calme de ton cœur.",
+    return {titre: 'Sommeil', sub: 'Dernière nuit enregistrée', val: f(l?.v) || '—', etat: ls ? [`Score ${PROFIL.montre} ${nb(ls.v)} sur 100`, ls.v >= 80 ? EC.ok : ls.v >= 60 ? EC.mid : EC.bad] : null,
+      quoi: "C'est pendant la nuit que ton corps répare les muscles et digère l'entraînement. " + (PROFIL.montre === 'Garmin' ? 'Le score Garmin mélange la durée, la qualité et le calme de ton cœur.' : ''),
       toi: m14 != null ? [`Sur 14 nuits, tu dors <b>${f(m14)}</b> en moyenne. ${plur(short, 'nuit')} ${short >= 2 ? 'font' : 'fait'} moins de 7 h.`, short >= 5 ? 'Avancer le coucher de 20 à 30 minutes vaut mieux qu\'une séance de plus.' : 'C\'est une bonne base pour encaisser les grosses semaines.'] : '',
       chart: lineChart(h, {fmt: v => f(v)}), figs: [['Moyenne 10 semaines', f(m60)], ['Nuit la plus courte (14 j)', w1 ? `${f(w1.v)}, le ${dayMonth(w1.d)}` : null], ['Score moyen (14 j)', meanAgo(sc, 0, 13) != null ? nb(meanAgo(sc, 0, 13)) : null]],
-      repT: 'Le score Garmin', rep: [['90 à 100', 'Excellent', ls?.v >= 90], ['80 à 89', 'Bon', ls?.v >= 80 && ls.v < 90], ['60 à 79', 'Moyen', ls?.v >= 60 && ls.v < 80], ['Sous 60', 'Mauvais', ls && ls.v < 60]],
+      repT: 'Le score ' + PROFIL.montre, rep: [['90 à 100', 'Excellent', ls?.v >= 90], ['80 à 89', 'Bon', ls?.v >= 80 && ls.v < 90], ['60 à 79', 'Moyen', ls?.v >= 60 && ls.v < 80], ['Sous 60', 'Mauvais', ls && ls.v < 60]],
       limite: "Pour un adulte, le repère des <a href=\"https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/\" target=\"_blank\" rel=\"noopener\">spécialistes du sommeil</a> est de 7 h ou plus. La montre devine le sommeil avec tes mouvements et ton cœur : la durée est assez juste, les phases beaucoup moins."};
   },
   weight() {
     const s = wellSerie('weight'), l = lastOf(s), a = meanAgo(s, 0, 13), b = meanAgo(s, 42, 69);
-    return {titre: 'Poids', val: nb(l?.v, 1), unit: 'kg', quoi: "Ton poids enregistré dans Garmin ou Intervals. Il sert surtout à calculer ta VO2max et tes besoins en glucides et en eau.",
+    return {titre: 'Poids', val: nb(l?.v, 1), unit: 'kg', quoi: "Ton poids enregistré dans " + PROFIL.montre + " ou Intervals. Il sert surtout à calculer ta VO2max et tes besoins en glucides et en eau.",
       toi: a && b ? `Sur deux mois : <b>${signed(a - b, 1)} kg</b> en moyenne.` : 'Pas assez de pesées pour voir une tendance.', chart: lineChart(s, {fmt: v => nb(v, 1)}),
       limite: "Il varie facilement d'un kilo dans la journée selon l'eau et les repas. Ne cherche pas à en perdre pendant un gros bloc : tu récupérerais moins bien."};
   },

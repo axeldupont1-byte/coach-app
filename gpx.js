@@ -268,6 +268,16 @@ function bestEvent(r) {
 }
 // Garmin réserve l'envoi direct de tracés aux entreprises agréées : on passe par Openrunner, relié à Garmin,
 // ou par le site Garmin Connect sur ordinateur.
+function montreHTML(r) {
+  if (PROFIL.montre === 'Coros') return `<div class="card"><div class="k">Sur ta montre Coros</div>
+      <div class="small">Le tracé passe par l'app Coros du téléphone :</div>
+      <button class="btn ghost sm" data-x="gpx-share">Récupérer le fichier GPX</button>
+      <ol class="small rt-ol"><li>Ouvre le fichier avec l'app <b>Coros</b>, puis touche <b>Save</b> (enregistrer).</li>
+        <li>Dans l'app Coros, va dans <b>Explore</b>, puis la bibliothèque de parcours en haut à droite.</li>
+        <li>Ouvre le parcours, touche <b>Sync with Your Device</b>, puis <b>Send</b>.</li></ol>
+      <details class="small"><summary>Le jour J, sur la montre ›</summary><p>Maintiens le bouton retour pour ouvrir la boîte à outils, puis <b>Navigation</b>, et choisis ton parcours.</p></details></div>`;
+  return garminHTML(r);
+}
 function garminHTML(r) {
   const link = (u, t, c) => `<a class="btn ${c}" href="${u}" target="_blank" rel="noopener">${t}</a>`;
   return `<div class="card"><div class="k">Sur ta montre Garmin</div>
@@ -296,7 +306,7 @@ function routeSheet(id, evId) {
       : `<div class="small">Ce GPX ne contient pas l'altitude.</div><button class="btn ghost sm" data-x="gpx-ele">Calculer le D+ (envoie le tracé à Open-Meteo)</button>`}
       <div class="tiny muted" style="margin-top:8px">${est ? `Temps estimé d'après ${est.n} de tes sorties récentes. ` : ''}${r.boucle ? 'Boucle.' : 'Départ et arrivée différents.'}</div></div>
     <div class="card" id="rtAdapt"></div>
-    ${garminHTML(r)}
+    ${montreHTML(r)}
     <button class="btn ghost sm" data-x="gpx-del">Supprimer ce parcours</button>`);
   drawMap(r.pts, r.wpts);
   adaptRender();
