@@ -276,7 +276,7 @@ function weekStat(k, s) {
 
 // ---------- Donnée d'une activité : act:<donnée>:<id> ----------
 const AK = {
-  dur: {n: 'Durée', v: a => a.moving_time, f: v => dur(v), q: "Le temps en mouvement, sans les pauses. C'est la première mesure de la fatigue d'une sortie."},
+  dur: {n: 'Durée', v: a => a.moving_time, f: v => dur(v), q: "Le chrono de ta montre, sans les pauses. C'est la première mesure de la fatigue d'une sortie."},
   dist: {n: 'Distance', v: a => a.distance, f: v => km(v), q: "La distance mesurée par le GPS. En trail, lis-la toujours avec le D+ : 10 km avec 500 m de montée demandent autant que 15 km de plat."},
   dp: {n: 'D+', v: a => a.total_elevation_gain, f: v => Math.round(v) + ' m', q: "Le total des mètres montés. 100 m de montée comptent à peu près comme 1 km de plat en plus."},
   pace: {n: 'Allure', v: a => paceOf(a), f: v => paceStr(v), low: true, q: "Le temps mis pour faire un kilomètre, en moyenne. Elle n'est comparable qu'entre des sorties au même relief."},
@@ -284,7 +284,10 @@ const AK = {
   hrmax: {n: 'FC max de la séance', v: a => a.max_heartrate, f: v => Math.round(v) + ' bpm', q: "Le pic de ton cœur pendant la séance, souvent dans une montée, un sprint ou une répétition."},
   cad: {n: 'Cadence', v: a => a.average_cadence ? a.average_cadence * (a.average_cadence < 120 ? 2 : 1) : null, f: v => Math.round(v) + ' ppm', q: "Le nombre de pas par minute. Des pas plus courts et plus fréquents réduisent en général le choc à chaque appui, surtout en descente."},
   cal: {n: 'Calories', v: a => a.calories, f: v => Math.round(v) + ' kcal', q: "L'énergie dépensée, estimée par la montre avec ton poids, ton cœur et la durée. Utile pour penser à bien manger après une longue sortie."},
-  load: {n: 'Charge', v: a => a.icu_training_load, f: v => String(Math.round(v)), q: "Un score qui mélange la durée et l'intensité de la séance. C'est lui qui fait bouger ta forme et ta fatigue."},
+  gload: {n: 'Charge Garmin', v: a => a.g?.load, f: v => String(Math.round(v)), q: "La charge d'exercice calculée par ta montre à partir de ton cœur. Elle n'a pas la même échelle que celle d'Intervals, qui sert à suivre ta forme : ne compare pas les deux."},
+  te: {n: 'Effet aérobie', v: a => a.g?.te, f: v => dec1(v) + ' sur 5', q: "L'effet d'entraînement aérobie de Garmin : ce que la séance apporte à ton endurance. Entre 2 et 3, elle entretient ; entre 3 et 4, elle fait progresser ; à 5, c'est trop."},
+  tea: {n: 'Effet anaérobie', v: a => a.g?.tea, f: v => dec1(v) + ' sur 5', q: "L'effet d'entraînement anaérobie de Garmin : ce que les efforts courts et intenses apportent à ta vitesse. Proche de 0 sur un footing, c'est normal."},
+  load: {n: 'Charge Intervals', v: a => a.icu_training_load, f: v => String(Math.round(v)), q: "Un score qui mélange la durée et l'intensité de la séance. C'est lui qui fait bouger ta forme et ta fatigue."},
   rpe: {n: 'RPE', v: a => a.icu_rpe, f: v => v + ' sur 10', q: "L'effort que tu as ressenti, de 1 (très facile) à 10 (à fond). C'est ta note, et elle capte ce que la montre ne voit pas : chaleur, stress, jambes lourdes."},
 };
 function actStat(k, id) {
